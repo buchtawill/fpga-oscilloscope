@@ -2,9 +2,12 @@
 title: ADC Capture & Math
 area: rtl
 updated: 2026-11-25
-sources: [fpga/adc_bringup/src/hdl/, fpga/adc_bringup/src/sim/, fpga/adc_bringup/verification/]
+sources: [fpga/archive/adc_bringup/src/hdl/, fpga/archive/adc_bringup/src/sim/, fpga/archive/adc_bringup/verification/]
 ---
-# ADC capture & math (`fpga/adc_bringup`)
+# ADC capture & math (`fpga/archive/adc_bringup`)
+
+The new streaming capture core is `fpga/shared_ip/adc_capture`, see [Custom IP](custom_ip.md).
+This page covers the original bring-up math.
 
 Top: `adc_math_twos_comp` (sim top `tb_adcMathTwosComp`). Written May 2023.
 

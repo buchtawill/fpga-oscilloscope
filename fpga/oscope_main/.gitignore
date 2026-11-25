@@ -1,0 +1,6 @@
+.Xil
+*.jou*
+*.log*
+vivado_pid*
+NA
+oscope_main_proj

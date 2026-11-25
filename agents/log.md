@@ -38,3 +38,14 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Request: confirm the board has 256 MB of RAM
 - Did: confirmed from MIG config; added "256 MB" to pcb/ddr3_layout.md
 - Findings: MT41J128M16 = 128M x 16 bit = 2 Gb = 256 MB, one device on a 16-bit bus
+
+## [2026-11-25] build | Unified design scaffold (oscope_main) + shared_ip
+- Request: archive old projects, scaffold fpga/oscope_main like motion_capture kv260_ov9281;
+  hand-written RTL in fpga/shared_ip/<ip>/{rtl,verif,Makefile}
+- Did: moved projects, Makefile, build.bat, scripts, ip_repo → fpga/archive/; wrote shared_ip
+  (axil_slave, adc_capture + tb + xsim Makefile, afe_ctl, seven_seg); oscope_main
+  create_proj/build_synth_impl/export_bitstream/export_bd tcl, Makefile, build.bat,
+  constraints (video + ADC + relay pins), README with BD recipe and register maps
+- Findings: DDR3 is on bank 15 (bank-34 "conflict" resolved); ADC clock pin not in any XDC;
+  system.tcl intentionally not hand-written, user will export from Vivado 2024.1;
+  nothing compiled/simulated yet

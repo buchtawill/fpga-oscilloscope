@@ -2,7 +2,7 @@
 title: MicroBlaze System
 area: rtl
 updated: 2026-11-25
-sources: [fpga/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/oscope_mblaze_adcstream/src/bd/design_1/design_1.bd]
+sources: [fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_mblaze_adcstream/src/bd/design_1/design_1.bd]
 ---
 # MicroBlaze system (`design_1`)
 

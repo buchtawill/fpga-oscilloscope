@@ -2,7 +2,7 @@
 title: ADC (AD9215)
 area: pcb
 updated: 2026-11-25
-sources: [board/eagle/lib/AD9215BRUZ-65.lbr, fpga/adc_bringup/src/hdl/adc_fsm.v, fpga/adc_bringup/src/hdl/attenuation_mux.v]
+sources: [board/eagle/lib/AD9215BRUZ-65.lbr, fpga/archive/adc_bringup/src/hdl/adc_fsm.v, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # AD9215 ADC
 

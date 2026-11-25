@@ -2,27 +2,28 @@
 title: Build Flow
 area: rtl
 updated: 2026-11-25
-sources: [fpga/Makefile, fpga/build.bat, fpga/oscope_mblaze_adcstream/create_proj.tcl]
+sources: [fpga/oscope_main/, fpga/shared_ip/, fpga/archive/]
 ---
 # Build flow
 
 ```
-fpga/<proj>/
-  project.tcl          proj_name, part (xc7a50tftg256-1), top, sim_top
-  create_proj.tcl      → <proj>_proj/ (gitignored)
-  export_bitstream.tcl → .bit, .xsa, timing/util reports
-  src/{hdl,constraints,sim,ip,bd}
+fpga/
+  oscope_main/       active design (modeled on motion_capture/vivado/kv260_ov9281)
+    create_proj.tcl  build_synth_impl.tcl  export_bitstream.tcl  export_bd.tcl
+    Makefile  build.bat  README.md
+    src/bd/system.tcl (write_bd_tcl export)  src/bd/mig_b.prj
+    src/constraints/{oscope_main,timing}.xdc
+  shared_ip/<ip>/{rtl,verif,Makefile}
+  archive/           old projects + ip_repo + their Makefile/build.bat
 ```
 
-- Linux: `cd fpga && make project|bitstream PROJ=<proj>`
-- Windows: `fpga\build.bat project|bitstream|bdtcl|clean <proj>` (Vivado 2024.1 at
-  `C:\Xilinx\Vivado\2024.1`, override `VIVADO_DIR`). Build from a local drive, not `\\wsl$`.
-- BD stored as native `.bd` + `ip/*.xci` + MIG `.prj`; `create_proj.tcl` copies it into the
-  build dir. `make bdtcl` exports `src/bd/design_1.tcl`, which is then preferred.
-- IP is auto-upgraded when opened in a newer Vivado (logs in build dir).
+- `make proj|build|bitstream|gui|bdtcl` (Linux) / `build.bat ...` (Windows, Vivado
+  2024.1 at `C:\Xilinx\Vivado\2024.1`, override `VIVADO_DIR`). Build from a local drive.
+- `create_proj.tcl` adds shared RTL first (module refs), XDCs, then sources
+  `src/bd/system.tcl` and makes the wrapper top.
+- The block design is edited in the GUI and exported with `make bdtcl`; commit `system.tcl`.
 
 ## Status
-> [!unverified] No project has been rebuilt from scripts yet. Record the first
-> successful build (Vivado version, WNS, any IP-upgrade issues) here and in the log.
-
-See [MicroBlaze system](microblaze_system.md), [Custom IP](custom_ip.md).
+> [!unverified] `src/bd/system.tcl` not created yet. Plan: start from
+> `archive/oscope_microblaze_video` in 2024.1, add DMA/capture/AFE, export. Record the
+> first build (WNS, IP-upgrade notes) here.

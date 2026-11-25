@@ -20,5 +20,5 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 - [ADC capture & math](rtl/adc_capture.md): `adc_bringup` modules, float conversion, auto-attenuation
 - [MicroBlaze system](rtl/microblaze_system.md): block design, MIG, AXI, peripherals
 - [Video pipeline](rtl/video_pipeline.md): VTC, TPG, VDMA, AXI4-Stream to video out
-- [Custom IP](rtl/custom_ip.md): `fpga/ip_repo` cores
-- [Build flow](rtl/build_flow.md): create_proj / export_bitstream, Makefile & build.bat
+- [Custom IP](rtl/custom_ip.md): `fpga/shared_ip` cores (adc_capture, afe_ctl, axil_slave) + legacy ip_repo
+- [Build flow](rtl/build_flow.md): oscope_main scripts, shared_ip sims, archive

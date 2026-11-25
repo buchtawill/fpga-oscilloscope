@@ -75,8 +75,10 @@ Append-only. One entry per interaction, newest at the bottom:
 ## Repository rules
 
 - Do not commit or push unless asked. Never commit secrets, receipts, or invoices.
-- Vivado projects are rebuilt from `fpga/<proj>/src` via `create_proj.tcl`; never
-  commit generated `*_proj/` directories. Edit sources in `src/`, not in the build dir.
+- Active FPGA design is `fpga/oscope_main`; reusable RTL goes in
+  `fpga/shared_ip/<ip>/{rtl,verif,Makefile}`, project-only files in the project dir.
+  `fpga/archive/` is reference only. Never commit generated `*_proj/` directories.
+- Block design changes: edit in Vivado, then `make bdtcl` to update `src/bd/system.tcl`.
 - The board is rev A (Eagle). Errata live in `pcb/errata.md`; check it before
   proposing hardware changes.
 - Primary build machine may be Windows / Vivado 2024.1 (`fpga\build.bat`);

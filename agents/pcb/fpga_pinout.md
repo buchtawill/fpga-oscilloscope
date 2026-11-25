@@ -2,7 +2,7 @@
 title: FPGA Pinout & Banks
 area: pcb
 updated: 2026-11-25
-sources: [fpga/oscope_mblaze_adcstream/src/constraints/main.xdc, board/pinout/, board/scripts/]
+sources: [fpga/oscope_main/src/constraints/oscope_main.xdc, board/pinout/, board/scripts/]
 ---
 # FPGA pinout (XC7A50T-FTG256)
 
@@ -23,7 +23,11 @@ sources: [fpga/oscope_mblaze_adcstream/src/constraints/main.xdc, board/pinout/, 
 
 Different projects have different `main.xdc` (7 variants); periph_test adds VGA pins.
 
-> [!conflict] Bank 34 LVCMOS33 vs DDR3 on bank 34, see [DDR3](ddr3_layout.md).
+DDR3 is on bank 15 (see [DDR3](ddr3_layout.md)); banks 14/34/35 are LVCMOS33.
+
+Unified constraints: `fpga/oscope_main/src/constraints/oscope_main.xdc` (video, 7-seg, UART,
+ADC `A3,A2,B1,B2,C1,C2,D1,E2,E1,F2` + OR `B5`, relays `C6,A5,A7,C7,B6,B7`).
+> [!unverified] ADC sample-clock pin unknown; not in any archived XDC.
 
 ## Known issues
 - BTN0/BTN1 physically swapped, too close together ([errata](errata.md)).

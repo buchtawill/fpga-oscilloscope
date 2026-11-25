@@ -2,7 +2,7 @@
 title: DDR3 Layout
 area: pcb
 updated: 2026-11-25
-sources: [fpga/oscope_mblaze_adcstream/src/bd/design_1/ip/design_1_mig_7series_0_1/mig_a.prj, board/pinout/artix ddr/, board/pinout/Spartan 7/MIG_generated_cons.xdc]
+sources: [fpga/oscope_main/src/bd/mig_b.prj, fpga/archive/oscope_mblaze_adcstream/src/bd/design_1/ip/design_1_mig_7series_0_1/mig_a.prj, board/pinout/artix ddr/, board/pinout/Spartan 7/MIG_generated_cons.xdc]
 ---
 # DDR3
 
@@ -18,12 +18,14 @@ sources: [fpga/oscope_mblaze_adcstream/src/bd/design_1/ip/design_1_mig_7series_0
 | Target | xc7a50t-ftg256 -1 |
 
 ## Pinout
-- DDR3 uses **banks 15 and 34** (`board/pinout/artix ddr/bank15`, `bank34`).
+- DDR3 data/address/control are in **bank 15** (e.g. G12, D11, E11 in `mig_b.prj`).
+  `board/pinout/artix ddr/` holds two candidate MIG pinouts (`bank15/`, `bank34/`);
+  bank 15 is the one built.
+- MIG `sys_clk_i` = N14 (bank 14, the 100 MHz oscillator), `sys_rst` = R3 (bank 34).
 - MIG prj files must stay with the BD (`src/bd/design_1/ip/*mig*/mig_a.prj`, `mig_b.prj`).
   See [build flow](../rtl/build_flow.md).
 
-> [!conflict] `main.xdc` sets `IOSTANDARD LVCMOS33` on `get_iobanks 34`, but DDR3 is
-> SSTL15 at 1.5 V. Check whether bank 34 is partly DDR or whether the pin files are stale.
+Resolved 2026-11-25: bank 34 is 3.3 V I/O (reset, 7-seg, etc.); it only carries `sys_rst`, not DDR3.
 
 ## Layout notes
 - References: `tn4611` DDR app note and `ddrtips.pdf` were used (originals in FPGA_PCB).

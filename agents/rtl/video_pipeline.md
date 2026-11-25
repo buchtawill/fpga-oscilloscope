@@ -2,7 +2,7 @@
 title: Video Pipeline
 area: rtl
 updated: 2026-11-25
-sources: [fpga/oscope_microblaze_video/src/bd/design_1/design_1.bd, fpga/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/oscope_periph_test/src/hdl/]
+sources: [fpga/archive/oscope_microblaze_video/src/bd/design_1/design_1.bd, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_periph_test/src/hdl/]
 ---
 # Video pipeline
 

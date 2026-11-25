@@ -2,7 +2,7 @@
 title: Analog Front End
 area: pcb
 updated: 2026-11-25
-sources: [board/analog-sim/Simulation/front_end.asc, board/analog-sim/Simulation/attenuator.asc, board/analog-sim/Simulation/single-to-dif.asc, board/analog-sim/Attenuator.xlsx, fpga/adc_bringup/src/hdl/attenuation_mux.v]
+sources: [board/analog-sim/Simulation/front_end.asc, board/analog-sim/Simulation/attenuator.asc, board/analog-sim/Simulation/single-to-dif.asc, board/analog-sim/Attenuator.xlsx, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # Analog front end
 
