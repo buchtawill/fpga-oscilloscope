@@ -3,6 +3,8 @@
 A custom 8-layer FPGA oscilloscope board built around a Xilinx Artix-7 **XC7A50T-FTG256**
 and an **AD9215** ADC, with DDR3 and a MicroBlaze soft processor.
 
+![Rev A board running, 7-segment showing "bEEF"](docs/images/beef_7seg.JPG)
+
 - Project page: https://buchtawill.github.io/fpga_scope.html
 - Writeup: https://buchtawill.github.io/documents/fpga_writeup.pdf
 
