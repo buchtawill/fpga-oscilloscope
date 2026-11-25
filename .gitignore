@@ -1,0 +1,38 @@
+# Vivado generated
+*.cache/
+*.gen/
+*.runs/
+*.sim/
+*.hw/
+*.ip_user_files/
+*.tmp/
+.Xil/
+*.jou
+*.log
+*.str
+*.xpr
+*.dcp
+*.bit
+*.ltx
+vivado*.backup.*
+# Vitis generated
+_ide/
+Debug/
+Release/
+*_system/
+*_bsp/
+.metadata/
+RemoteSystemsTempFiles/
+# Eagle backups
+*.b#*
+*.s#*
+*.l#*
+# Spice outputs
+*.raw
+# Generated ROM image (run tools/png_to_rom.py)
+rom_image.v
+Outverilog.txt
+
+# Vivado project build dirs (recreated by create_proj.tcl)
+*_proj/
+NA/

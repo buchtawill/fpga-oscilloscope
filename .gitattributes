@@ -1,0 +1,10 @@
+*.pdf binary
+*.png binary
+*.jpg binary
+*.JPG binary
+*.xlsx binary
+*.docx binary
+*.xsa binary
+*.bat text eol=crlf
+*.tcl text eol=lf
+Makefile text eol=lf

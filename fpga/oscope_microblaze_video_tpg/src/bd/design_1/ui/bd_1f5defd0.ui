@@ -1,0 +1,76 @@
+{
+   "ActiveEmotionalView":"Default View",
+   "Default View_ScaleFactor":"0.497512",
+   "Default View_TopLeft":"-101,-199",
+   "ExpandedHierarchyInLayout":"",
+   "guistr":"# # String gsaved with Nlview 7.5.8 2022-09-21 7111 VDI=41 GEI=38 GUI=JA:10.0 threadsafe
+#  -string -flagsOSRD
+preplace port DDR3_0 -pg 1 -lvl 6 -x 2140 -y 220 -defaultsOSRD
+preplace port uart -pg 1 -lvl 6 -x 2140 -y 640 -defaultsOSRD
+preplace port port-id_clk100 -pg 1 -lvl 0 -x -10 -y 500 -defaultsOSRD
+preplace port port-id_rst -pg 1 -lvl 0 -x -10 -y 480 -defaultsOSRD
+preplace port port-id_vga_clk -pg 1 -lvl 6 -x 2140 -y 760 -defaultsOSRD
+preplace port port-id_vid_out_hsync -pg 1 -lvl 6 -x 2140 -y 1000 -defaultsOSRD
+preplace port port-id_vid_out_vsync -pg 1 -lvl 6 -x 2140 -y 1020 -defaultsOSRD
+preplace portBus seg -pg 1 -lvl 6 -x 2140 -y 500 -defaultsOSRD
+preplace portBus an -pg 1 -lvl 6 -x 2140 -y 520 -defaultsOSRD
+preplace portBus vid_out_color -pg 1 -lvl 6 -x 2140 -y 980 -defaultsOSRD
+preplace inst mig_7series_0 -pg 1 -lvl 5 -x 1930 -y 280 -defaultsOSRD
+preplace inst microblaze_0 -pg 1 -lvl 2 -x 650 -y 370 -defaultsOSRD
+preplace inst microblaze_0_local_memory -pg 1 -lvl 3 -x 1150 -y 240 -defaultsOSRD
+preplace inst mdm_1 -pg 1 -lvl 1 -x 220 -y 70 -defaultsOSRD
+preplace inst rst_mig_7series_0_87M -pg 1 -lvl 1 -x 220 -y 290 -defaultsOSRD
+preplace inst axi_smc -pg 1 -lvl 3 -x 1150 -y 460 -defaultsOSRD
+preplace inst axi_uartlite_0 -pg 1 -lvl 5 -x 1930 -y 670 -defaultsOSRD
+preplace inst axi_seven_seg_v1_0_0 -pg 1 -lvl 5 -x 1930 -y 510 -defaultsOSRD
+preplace inst v_tc_0 -pg 1 -lvl 4 -x 1540 -y 1030 -defaultsOSRD
+preplace inst v_tpg_0 -pg 1 -lvl 4 -x 1540 -y 810 -defaultsOSRD
+preplace inst clk_wiz_vidout -pg 1 -lvl 4 -x 1540 -y 650 -defaultsOSRD
+preplace inst v_axi4s_vid_out_0 -pg 1 -lvl 5 -x 1930 -y 1060 -defaultsOSRD
+preplace inst rst_clk_wiz_0_148M -pg 1 -lvl 3 -x 1150 -y 690 -defaultsOSRD
+preplace inst xlconstant_0 -pg 1 -lvl 3 -x 1150 -y 920 -defaultsOSRD
+preplace netloc axi_seven_seg_v1_0_0_an 1 5 1 NJ 520
+preplace netloc axi_seven_seg_v1_0_0_seg 1 5 1 NJ 500
+preplace netloc clk100_1 1 0 5 10J 140 NJ 140 NJ 140 NJ 140 1740J
+preplace netloc clk_wiz_0_clk_out148_5 1 2 4 960 800 1350 910 1710 760 NJ
+preplace netloc clk_wiz_0_locked 1 2 3 980 790 1350J 720 1700
+preplace netloc mdm_1_debug_sys_rst 1 0 2 50 160 390
+preplace netloc microblaze_0_Clk 1 0 6 30 390 420 470 960 340 NJ 340 1760 410 2100
+preplace netloc mig_7series_0_mmcm_locked 1 0 6 50 480 NJ 480 970J 350 NJ 350 1770J 400 2080
+preplace netloc mig_7series_0_ui_addn_clk_0 1 4 2 1780 160 2080
+preplace netloc mig_7series_0_ui_addn_clk_1 1 3 3 1380 500 1770 420 2090
+preplace netloc mig_7series_0_ui_clk_sync_rst 1 0 6 40 500 NJ 500 940 810 1370 900 1730J 890 2110
+preplace netloc reset_rtl_0_1 1 0 5 20J 150 NJ 150 NJ 150 NJ 150 1730J
+preplace netloc rst_clk_wiz_0_148M_peripheral_aresetn 1 3 2 1340 1130 1780J
+preplace netloc rst_mig_7series_0_87M_bus_struct_reset 1 1 2 NJ 270 N
+preplace netloc rst_mig_7series_0_87M_mb_reset 1 1 1 400 250n
+preplace netloc rst_mig_7series_0_87M_peripheral_aresetn 1 1 4 390 490 950 570 NJ 570 1780
+preplace netloc v_axi4s_vid_out_0_vid_data 1 5 1 NJ 980
+preplace netloc v_axi4s_vid_out_0_vid_hsync 1 5 1 NJ 1000
+preplace netloc v_axi4s_vid_out_0_vid_vsync 1 5 1 NJ 1020
+preplace netloc v_axi4s_vid_out_0_vtg_ce 1 3 3 1380 920 1750J 900 2080
+preplace netloc xlconstant_0_dout 1 3 2 1330 1140 1730
+preplace netloc axi_smc_M00_AXI 1 3 2 1370 240 NJ
+preplace netloc axi_smc_M01_AXI 1 3 2 NJ 450 1720
+preplace netloc axi_smc_M02_AXI 1 3 2 NJ 470 1710
+preplace netloc axi_smc_M03_AXI 1 3 1 1360 490n
+preplace netloc axi_uartlite_0_UART 1 5 1 2120J 640n
+preplace netloc microblaze_0_M_AXI_DC 1 2 1 980 390n
+preplace netloc microblaze_0_M_AXI_DP 1 2 1 890 370n
+preplace netloc microblaze_0_M_AXI_IC 1 2 1 880 410n
+preplace netloc microblaze_0_debug 1 1 1 410 60n
+preplace netloc microblaze_0_dlmb_1 1 2 1 880 210n
+preplace netloc microblaze_0_ilmb_1 1 2 1 890 230n
+preplace netloc mig_7series_0_DDR3 1 5 1 NJ 220
+preplace netloc v_tc_0_vtiming_out 1 4 1 N 1020
+preplace netloc v_tpg_0_m_axis_video 1 4 1 1700 790n
+levelinfo -pg 1 -10 220 650 1150 1540 1930 2140
+pagesize -pg 1 -db -bbox -sgen -110 0 2330 1220
+"
+}
+{
+   "da_axi4_cnt":"23",
+   "da_board_cnt":"7",
+   "da_clkrst_cnt":"11",
+   "da_mb_cnt":"4"
+}
