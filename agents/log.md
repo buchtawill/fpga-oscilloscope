@@ -33,3 +33,8 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 ## [2026-11-25] edit | Board photo in README
 - Request: add a photo to the README
 - Did: embedded docs/images/beef_7seg.JPG (rev A board, 7-seg "bEEF", VGA attached) below the intro
+
+## [2026-11-25] query | DDR3 capacity
+- Request: confirm the board has 256 MB of RAM
+- Did: confirmed from MIG config; added "256 MB" to pcb/ddr3_layout.md
+- Findings: MT41J128M16 = 128M x 16 bit = 2 Gb = 256 MB, one device on a 16-bit bus

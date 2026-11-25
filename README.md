@@ -1,7 +1,7 @@
 # FPGA Oscilloscope
 
 A custom 8-layer FPGA oscilloscope board built around a Xilinx Artix-7 **XC7A50T-FTG256**
-and an **AD9215** ADC, with DDR3 and a MicroBlaze soft processor.
+and an **AD9215** ADC, with 256MB DDR3 and a MicroBlaze soft processor.
 
 ![Rev A board running, 7-segment showing "bEEF"](docs/images/beef_7seg.JPG)
 

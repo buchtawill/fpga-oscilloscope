@@ -9,7 +9,7 @@ sources: [fpga/oscope_mblaze_adcstream/src/bd/design_1/ip/design_1_mig_7series_0
 ## Device & controller (from `mig_a.prj`)
 | Setting | Value |
 |---|---|
-| Memory | MT41J128M16XX-125 (DDR3, x16, 2 Gb), single component |
+| Memory | MT41J128M16XX-125 (DDR3, x16, 2 Gb = **256 MB**), single component |
 | Data width | 16 |
 | Clock period | 2857 ps (≈350 MHz, 700 MT/s) |
 | PHY ratio | 4:1 |
