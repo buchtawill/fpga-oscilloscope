@@ -5,14 +5,14 @@ all:
 	@echo "build:     synth + route with timing/utilization reports"
 	@echo "bitstream: build bitstream + XSA"
 	@echo "gui:       open the project in Vivado"
-	@echo "bdtcl:     export the block design to src/bd/system.tcl"
+	@echo "bdtcl:     export the block design to src/bd/system_bd.tcl"
 
 clean:
 	rm -f vivado*.jou vivado*.log vivado_pid*
 	rm -rf .Xil NA $(PROJ_DIR)
 
 $(PROJ_DIR):
-	vivado -mode batch -source create_proj.tcl
+	vivado -mode batch -source oscope_top_project.tcl
 
 proj: clean $(PROJ_DIR)
 

@@ -137,8 +137,6 @@ set bCheckIPs 1
 if { $bCheckIPs == 1 } {
    set list_check_ips "\ 
 xilinx.com:ip:mig_7series:4.2\
-xilinx.com:ip:microblaze:11.0\
-xilinx.com:ip:mdm:3.2\
 xilinx.com:ip:proc_sys_reset:5.0\
 xilinx.com:ip:smartconnect:1.0\
 xilinx.com:ip:axi_uartlite:2.0\
@@ -148,6 +146,8 @@ xilinx.com:ip:v_axi4s_vid_out:4.0\
 xilinx.com:ip:xlconstant:1.1\
 xilinx.com:ip:axi_vdma:6.3\
 xilinx.com:ip:axi_intc:4.1\
+xilinx.com:ip:mdm_riscv:1.0\
+xilinx.com:ip:microblaze_riscv:1.0\
 xilinx.com:ip:lmb_v10:3.0\
 xilinx.com:ip:lmb_bram_if_cntlr:4.0\
 xilinx.com:ip:blk_mem_gen:8.4\
@@ -205,7 +205,7 @@ if { $bCheckIPsPassed != 1 } {
 # MIG PRJ FILE TCL PROCs
 ##################################################################
 
-proc write_mig_file_design_1_mig_7series_0_1 { str_mig_prj_filepath } {
+proc write_mig_file_design_1_mig_7series_0_0 { str_mig_prj_filepath } {
 
    file mkdir [ file dirname "$str_mig_prj_filepath" ]
    set mig_prj_file [open $str_mig_prj_filepath  w+]
@@ -354,7 +354,7 @@ proc write_mig_file_design_1_mig_7series_0_1 { str_mig_prj_filepath } {
 
    close $mig_prj_file
 }
-# End of write_mig_file_design_1_mig_7series_0_1()
+# End of write_mig_file_design_1_mig_7series_0_0()
 
 
 
@@ -506,7 +506,7 @@ proc create_root_design { parentCell } {
   set str_mig_folder [get_property IP_DIR [ get_ips [ get_property CONFIG.Component_Name $mig_7series_0 ] ] ]
   set str_mig_file_name mig_b.prj
   set str_mig_file_path ${str_mig_folder}/${str_mig_file_name}
-  write_mig_file_design_1_mig_7series_0_1 $str_mig_file_path
+  write_mig_file_design_1_mig_7series_0_0 $str_mig_file_path
 
   set_property -dict [list \
     CONFIG.BOARD_MIG_PARAM {Custom} \
@@ -516,29 +516,8 @@ proc create_root_design { parentCell } {
   ] $mig_7series_0
 
 
-  # Create instance: microblaze_0, and set properties
-  set microblaze_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:microblaze:11.0 microblaze_0 ]
-  set_property -dict [list \
-    CONFIG.C_AREA_OPTIMIZED {1} \
-    CONFIG.C_CACHE_BYTE_SIZE {4096} \
-    CONFIG.C_DCACHE_BYTE_SIZE {8192} \
-    CONFIG.C_DEBUG_ENABLED {1} \
-    CONFIG.C_D_AXI {1} \
-    CONFIG.C_D_LMB {1} \
-    CONFIG.C_I_LMB {1} \
-    CONFIG.C_USE_DCACHE {1} \
-    CONFIG.C_USE_DIV {1} \
-    CONFIG.C_USE_FPU {1} \
-    CONFIG.C_USE_HW_MUL {1} \
-    CONFIG.C_USE_ICACHE {1} \
-  ] $microblaze_0
-
-
   # Create instance: microblaze_0_local_memory
   create_hier_cell_microblaze_0_local_memory [current_bd_instance .] microblaze_0_local_memory
-
-  # Create instance: mdm_1, and set properties
-  set mdm_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mdm:3.2 mdm_1 ]
 
   # Create instance: rst_mig_7series_0_87M, and set properties
   set rst_mig_7series_0_87M [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_mig_7series_0_87M ]
@@ -619,6 +598,212 @@ proc create_root_design { parentCell } {
   # Create instance: axi_intc_0, and set properties
   set axi_intc_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_intc:4.1 axi_intc_0 ]
 
+  # Create instance: mdm_1, and set properties
+  set mdm_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mdm_riscv:1.0 mdm_1 ]
+  set_property -dict [list \
+    CONFIG.C_ADDR_SIZE {32} \
+    CONFIG.C_AVOID_PRIMITIVES {0} \
+    CONFIG.C_BRK {0} \
+    CONFIG.C_BSCANID {76547328} \
+    CONFIG.C_DATA_SIZE {32} \
+    CONFIG.C_DBG_MEM_ACCESS {0} \
+    CONFIG.C_DBG_REG_ACCESS {0} \
+    CONFIG.C_DEBUG_INTERFACE {0} \
+    CONFIG.C_INTERCONNECT {2} \
+    CONFIG.C_JTAG_CHAIN {2} \
+    CONFIG.C_LMB_PROTOCOL {0} \
+    CONFIG.C_MB_DBG_PORTS {1} \
+    CONFIG.C_M_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M_AXIS_ID_WIDTH {7} \
+    CONFIG.C_M_AXI_ADDR_WIDTH {32} \
+    CONFIG.C_M_AXI_DATA_WIDTH {32} \
+    CONFIG.C_M_AXI_THREAD_ID_WIDTH {1} \
+    CONFIG.C_S_AXI_ACLK_FREQ_HZ {100000000} \
+    CONFIG.C_S_AXI_ADDR_WIDTH {9} \
+    CONFIG.C_S_AXI_DATA_WIDTH {32} \
+    CONFIG.C_USE_BSCAN {0} \
+    CONFIG.C_USE_CONFIG_RESET {0} \
+    CONFIG.C_XMTC {0} \
+  ] $mdm_1
+
+
+  # Create instance: microblaze_0, and set properties
+  set microblaze_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:microblaze_riscv:1.0 microblaze_0 ]
+  set_property -dict [list \
+    CONFIG.C_ADDR_SIZE {32} \
+    CONFIG.C_ASYNC_INTERRUPT {1} \
+    CONFIG.C_ASYNC_WAKEUP {3} \
+    CONFIG.C_AVOID_PRIMITIVES {0} \
+    CONFIG.C_BASE_VECTORS {0x0000000000000000} \
+    CONFIG.C_BRANCH_TARGET_CACHE_SIZE {0} \
+    CONFIG.C_DATA_SIZE {32} \
+    CONFIG.C_DCACHE_BASEADDR {0x0000000080000000} \
+    CONFIG.C_DCACHE_BYTE_SIZE {8192} \
+    CONFIG.C_DCACHE_FORCE_TAG_LUTRAM {0} \
+    CONFIG.C_DCACHE_HIGHADDR {0x000000008FFFFFFF} \
+    CONFIG.C_DCACHE_LINE_LEN {4} \
+    CONFIG.C_DCACHE_USE_WRITEBACK {0} \
+    CONFIG.C_DC_AXI_MON {0} \
+    CONFIG.C_DEBUG_COUNTER_WIDTH {32} \
+    CONFIG.C_DEBUG_ENABLED {1} \
+    CONFIG.C_DEBUG_EVENT_COUNTERS {5} \
+    CONFIG.C_DEBUG_INTERFACE {0} \
+    CONFIG.C_DEBUG_LATENCY_COUNTERS {1} \
+    CONFIG.C_DEBUG_TRACE_ASYNC_RESET {0} \
+    CONFIG.C_DP_AXI_MON {0} \
+    CONFIG.C_D_AXI {1} \
+    CONFIG.C_D_LMB {1} \
+    CONFIG.C_D_LMB_MON {0} \
+    CONFIG.C_D_LMB_PROTOCOL {0} \
+    CONFIG.C_ECC_USE_CE_EXCEPTION {0} \
+    CONFIG.C_ENABLE_DISCRETE_PORTS {0} \
+    CONFIG.C_FAULT_TOLERANT {0} \
+    CONFIG.C_FREQ {87504375} \
+    CONFIG.C_FSL_LINKS {0} \
+    CONFIG.C_ICACHE_BASEADDR {0x0000000080000000} \
+    CONFIG.C_ICACHE_BYTE_SIZE {4096} \
+    CONFIG.C_ICACHE_FORCE_TAG_LUTRAM {0} \
+    CONFIG.C_ICACHE_HIGHADDR {0x000000008FFFFFFF} \
+    CONFIG.C_ICACHE_LINE_LEN {4} \
+    CONFIG.C_ICACHE_STREAMS {0} \
+    CONFIG.C_ICACHE_VICTIMS {0} \
+    CONFIG.C_IC_AXI_MON {0} \
+    CONFIG.C_ILL_INSTR_EXCEPTION {0} \
+    CONFIG.C_INSTANCE {microblaze} \
+    CONFIG.C_INTERCONNECT {2} \
+    CONFIG.C_INTERRUPT_MON {0} \
+    CONFIG.C_IP_AXI_MON {0} \
+    CONFIG.C_I_AXI {0} \
+    CONFIG.C_I_LMB {1} \
+    CONFIG.C_I_LMB_MON {0} \
+    CONFIG.C_I_LMB_PROTOCOL {0} \
+    CONFIG.C_LMB_DATA_SIZE {32} \
+    CONFIG.C_LOCKSTEP_SELECT {0} \
+    CONFIG.C_LOCKSTEP_SLAVE {0} \
+    CONFIG.C_M0_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M0_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M10_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M10_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M11_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M11_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M12_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M12_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M13_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M13_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M14_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M14_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M15_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M15_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M1_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M1_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M2_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M2_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M3_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M3_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M4_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M4_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M5_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M5_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M6_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M6_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M7_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M7_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M8_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M8_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_M9_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_M9_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_MISALIGNED_EXCEPTIONS {0} \
+    CONFIG.C_MMU_PRIVILEGED_INSTR {0} \
+    CONFIG.C_M_AXI_DC_ADDR_WIDTH {32} \
+    CONFIG.C_M_AXI_DC_ARUSER_WIDTH {5} \
+    CONFIG.C_M_AXI_DC_AWUSER_WIDTH {5} \
+    CONFIG.C_M_AXI_DC_BUSER_WIDTH {1} \
+    CONFIG.C_M_AXI_DC_EXCLUSIVE_ACCESS {0} \
+    CONFIG.C_M_AXI_DC_RUSER_WIDTH {1} \
+    CONFIG.C_M_AXI_DC_THREAD_ID_WIDTH {1} \
+    CONFIG.C_M_AXI_DC_USER_SIGNALS {0} \
+    CONFIG.C_M_AXI_DC_USER_VALUE {31} \
+    CONFIG.C_M_AXI_DC_WUSER_WIDTH {1} \
+    CONFIG.C_M_AXI_DP_ADDR_WIDTH {32} \
+    CONFIG.C_M_AXI_DP_DATA_WIDTH {32} \
+    CONFIG.C_M_AXI_DP_EXCLUSIVE_ACCESS {0} \
+    CONFIG.C_M_AXI_DP_THREAD_ID_WIDTH {1} \
+    CONFIG.C_M_AXI_D_BUS_EXCEPTION {0} \
+    CONFIG.C_M_AXI_IC_ADDR_WIDTH {32} \
+    CONFIG.C_M_AXI_IC_ARUSER_WIDTH {5} \
+    CONFIG.C_M_AXI_IC_AWUSER_WIDTH {5} \
+    CONFIG.C_M_AXI_IC_BUSER_WIDTH {1} \
+    CONFIG.C_M_AXI_IC_RUSER_WIDTH {1} \
+    CONFIG.C_M_AXI_IC_THREAD_ID_WIDTH {1} \
+    CONFIG.C_M_AXI_IC_USER_SIGNALS {0} \
+    CONFIG.C_M_AXI_IC_USER_VALUE {31} \
+    CONFIG.C_M_AXI_IC_WUSER_WIDTH {1} \
+    CONFIG.C_M_AXI_IP_ADDR_WIDTH {32} \
+    CONFIG.C_M_AXI_IP_DATA_WIDTH {32} \
+    CONFIG.C_M_AXI_IP_THREAD_ID_WIDTH {1} \
+    CONFIG.C_M_AXI_I_BUS_EXCEPTION {0} \
+    CONFIG.C_NUMBER_OF_PC_BRK {1} \
+    CONFIG.C_NUMBER_OF_RD_ADDR_BRK {0} \
+    CONFIG.C_NUMBER_OF_WR_ADDR_BRK {0} \
+    CONFIG.C_NUM_SYNC_FF_CLK {2} \
+    CONFIG.C_NUM_SYNC_FF_CLK_DEBUG {2} \
+    CONFIG.C_NUM_SYNC_FF_CLK_IRQ {1} \
+    CONFIG.C_NUM_SYNC_FF_DBG_CLK {1} \
+    CONFIG.C_NUM_SYNC_FF_DBG_TRACE_CLK {2} \
+    CONFIG.C_OPTIMIZATION {0} \
+    CONFIG.C_PC_WIDTH {32} \
+    CONFIG.C_S0_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S0_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S10_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S10_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S11_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S11_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S12_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S12_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S13_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S13_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S14_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S14_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S15_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S15_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S1_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S1_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S2_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S2_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S3_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S3_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S4_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S4_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S5_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S5_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S6_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S6_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S7_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S7_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S8_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S8_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_S9_AXIS_DATA_WIDTH {32} \
+    CONFIG.C_S9_AXIS_PROTOCOL {GENERIC} \
+    CONFIG.C_TEMPORAL_DEPTH {0} \
+    CONFIG.C_TRACE {0} \
+    CONFIG.C_USE_ATOMIC {0} \
+    CONFIG.C_USE_BARREL {2} \
+    CONFIG.C_USE_BRANCH_TARGET_CACHE {0} \
+    CONFIG.C_USE_COMPRESSION {1} \
+    CONFIG.C_USE_CONFIG_RESET {0} \
+    CONFIG.C_USE_DCACHE {1} \
+    CONFIG.C_USE_EXT_BRK {0} \
+    CONFIG.C_USE_EXT_NM_BRK {0} \
+    CONFIG.C_USE_FPU {1} \
+    CONFIG.C_USE_ICACHE {1} \
+    CONFIG.C_USE_INTERRUPT {1} \
+    CONFIG.C_USE_MMU {0} \
+    CONFIG.C_USE_MULDIV {1} \
+    CONFIG.C_USE_NON_SECURE {0} \
+    CONFIG.G_TEMPLATE_LIST {0} \
+  ] $microblaze_0
+
+
   # Create interface connections
   connect_bd_intf_net -intf_net axi_intc_0_interrupt [get_bd_intf_pins axi_intc_0/interrupt] [get_bd_intf_pins microblaze_0/INTERRUPT]
   connect_bd_intf_net -intf_net axi_smc_M00_AXI [get_bd_intf_pins axi_smc/M00_AXI] [get_bd_intf_pins mig_7series_0/S_AXI]
@@ -646,7 +831,7 @@ proc create_root_design { parentCell } {
   connect_bd_net -net clk_wiz_0_clk_out148_5 [get_bd_pins clk_wiz_vidout/clk_out148_5] [get_bd_pins v_tc_0/clk] [get_bd_pins v_axi4s_vid_out_0/aclk] [get_bd_pins rst_clk_wiz_0_148M/slowest_sync_clk] [get_bd_pins axi_smc/aclk1] [get_bd_ports vga_clk] [get_bd_pins axi_vdma_0/m_axi_mm2s_aclk] [get_bd_pins axi_vdma_0/m_axis_mm2s_aclk]
   connect_bd_net -net clk_wiz_0_locked [get_bd_pins clk_wiz_vidout/locked] [get_bd_pins rst_clk_wiz_0_148M/dcm_locked]
   connect_bd_net -net mdm_1_debug_sys_rst [get_bd_pins mdm_1/Debug_SYS_Rst] [get_bd_pins rst_mig_7series_0_87M/mb_debug_sys_rst]
-  connect_bd_net -net microblaze_0_Clk [get_bd_pins mig_7series_0/ui_clk] [get_bd_pins microblaze_0/Clk] [get_bd_pins microblaze_0_local_memory/LMB_Clk] [get_bd_pins rst_mig_7series_0_87M/slowest_sync_clk] [get_bd_pins axi_smc/aclk] [get_bd_pins axi_uartlite_0/s_axi_aclk] [get_bd_pins axi_seven_seg_v1_0_0/s00_axi_aclk] [get_bd_pins axi_vdma_0/s_axi_lite_aclk] [get_bd_pins axi_intc_0/s_axi_aclk]
+  connect_bd_net -net microblaze_0_Clk [get_bd_pins mig_7series_0/ui_clk] [get_bd_pins microblaze_0_local_memory/LMB_Clk] [get_bd_pins rst_mig_7series_0_87M/slowest_sync_clk] [get_bd_pins axi_smc/aclk] [get_bd_pins axi_uartlite_0/s_axi_aclk] [get_bd_pins axi_seven_seg_v1_0_0/s00_axi_aclk] [get_bd_pins axi_vdma_0/s_axi_lite_aclk] [get_bd_pins axi_intc_0/s_axi_aclk] [get_bd_pins microblaze_0/Clk]
   connect_bd_net -net mig_7series_0_mmcm_locked [get_bd_pins mig_7series_0/mmcm_locked] [get_bd_pins rst_mig_7series_0_87M/dcm_locked]
   connect_bd_net -net mig_7series_0_ui_addn_clk_0 [get_bd_pins mig_7series_0/ui_addn_clk_0] [get_bd_pins mig_7series_0/clk_ref_i]
   connect_bd_net -net mig_7series_0_ui_addn_clk_1 [get_bd_pins mig_7series_0/ui_addn_clk_1] [get_bd_pins axi_seven_seg_v1_0_0/clk100] [get_bd_pins clk_wiz_vidout/clk_in1]
@@ -663,6 +848,7 @@ proc create_root_design { parentCell } {
   connect_bd_net -net xlconstant_0_dout [get_bd_pins xlconstant_0/dout] [get_bd_pins v_axi4s_vid_out_0/aclken] [get_bd_pins v_tc_0/clken] [get_bd_pins v_axi4s_vid_out_0/vid_io_out_ce]
 
   # Create address segments
+  assign_bd_address -offset 0x80000000 -range 0x10000000 -target_address_space [get_bd_addr_spaces axi_vdma_0/Data_MM2S] [get_bd_addr_segs mig_7series_0/memmap/memaddr] -force
   assign_bd_address -offset 0x41200000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_intc_0/S_AXI/Reg] -force
   assign_bd_address -offset 0x00004000 -range 0x00001000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_seven_seg_v1_0_0/s00_axi/reg0] -force
   assign_bd_address -offset 0x40600000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_uartlite_0/S_AXI/Reg] -force
@@ -675,7 +861,6 @@ proc create_root_design { parentCell } {
   assign_bd_address -offset 0x44A00000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Instruction] [get_bd_addr_segs axi_vdma_0/S_AXI_LITE/Reg] -force
   assign_bd_address -offset 0x00000000 -range 0x00004000 -target_address_space [get_bd_addr_spaces microblaze_0/Instruction] [get_bd_addr_segs microblaze_0_local_memory/ilmb_bram_if_cntlr/SLMB/Mem] -force
   assign_bd_address -offset 0x80000000 -range 0x10000000 -target_address_space [get_bd_addr_spaces microblaze_0/Instruction] [get_bd_addr_segs mig_7series_0/memmap/memaddr] -force
-  assign_bd_address -offset 0x80000000 -range 0x10000000 -target_address_space [get_bd_addr_spaces axi_vdma_0/Data_MM2S] [get_bd_addr_segs mig_7series_0/memmap/memaddr] -force
 
   # Exclude Address Segments
   exclude_bd_addr_seg -offset 0x41200000 -range 0x00010000 -target_address_space [get_bd_addr_spaces axi_vdma_0/Data_MM2S] [get_bd_addr_segs axi_intc_0/S_AXI/Reg]
@@ -687,6 +872,7 @@ proc create_root_design { parentCell } {
   # Restore current instance
   current_bd_instance $oldCurInst
 
+  validate_bd_design
   save_bd_design
 }
 # End of create_root_design()
@@ -696,11 +882,6 @@ proc create_root_design { parentCell } {
 # MAIN FLOW
 ##################################################################
 
-
-common::send_gid_msg -ssname BD::TCL -id 2052 -severity "CRITICAL WARNING" "This Tcl script was generated from a block design that is out-of-date/locked. It is possible that design <$design_name> may result in errors during construction."
-
 create_root_design ""
 
-
-common::send_gid_msg -ssname BD::TCL -id 2053 -severity "WARNING" "This Tcl script was generated from a block design that has not been validated. It is possible that design <$design_name> may result in errors during validation."
 

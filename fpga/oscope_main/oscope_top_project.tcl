@@ -1,4 +1,8 @@
 #*****************************************************************************************
+# EDITED for source control: all paths are repo-relative; the block design is built from
+# src/bd/system_bd.tcl and shared RTL from ../shared_ip. Run from any cwd:
+#   vivado -mode batch -source oscope_top_project.tcl
+#*****************************************************************************************
 # Vivado (TM) v2024.1 (64-bit)
 #
 # oscope_top_project.tcl: Tcl script for re-creating project 'oscope_microblaze_video'
@@ -40,46 +44,14 @@
 # Check file required for this script exists
 proc checkRequiredFiles { origin_dir} {
   set status true
-  set files [list \
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/bd/design_1/ip/design_1_mig_7series_0_1/mig_a.prj"]"\
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/bd/design_1/ip/design_1_mig_7series_0_1/mig_b.prj"]"\
-  ]
-  foreach ifile $files {
-    if { ![file isfile $ifile] } {
-      puts " Could not find local file $ifile "
-      set status false
-    }
+  foreach f [list $origin_dir/src/bd/system_bd.tcl $origin_dir/../shared_ip/seven_seg/rtl/seven_seg.v] {
+    if { ![file isfile $f] } { puts " Could not find $f "; set status false }
   }
-
-  set files [list \
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/imports/hdl/axi_seven_seg_v1_0_S00_AXI.v"]"\
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/new/seven_seg.v"]"\
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/imports/hdl/axi_seven_seg_v1_0.v"]"\
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/bd/design_1/design_1.bd"]"\
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/constrs_1/new/main.xdc"]"\
- "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/utils_1/imports/synth_1/design_1_wrapper.dcp"]"\
-  ]
-  foreach ifile $files {
-    if { ![file isfile $ifile] } {
-      puts " Could not find remote file $ifile "
-      set status false
-    }
-  }
-
-  set paths [list \
- "[file normalize "$origin_dir/../../../../Users/bucht/AppData/Vivado_Projects/ip_repo/axi_seven_seg_1_0"]"]"\
-  ]
-  foreach ipath $paths {
-    if { ![file isdirectory $ipath] } {
-      puts " Could not access $ipath "
-      set status false
-    }
-  }
-
   return $status
 }
+
 # Set the reference directory for source file relative paths (by default the value is script directory path)
-set origin_dir "."
+set origin_dir [file normalize [file dirname [info script]]]
 
 # Use origin directory path location variable, if specified in the tcl shell
 if { [info exists ::origin_dir_loc] } {
@@ -87,7 +59,7 @@ if { [info exists ::origin_dir_loc] } {
 }
 
 # Set the project name
-set _xil_proj_name_ "oscope_microblaze_video"
+set _xil_proj_name_ "oscope_main_proj"
 
 # Use project name variable, if specified in the tcl shell
 if { [info exists ::user_project_name] } {
@@ -143,7 +115,7 @@ if { $::argc > 0 } {
 }
 
 # Set the directory path for the original project from where this script was exported
-set orig_proj_dir "[file normalize "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video"]"
+set orig_proj_dir $origin_dir
 
 # Check for paths and files needed for project creation
 set validate_required 0
@@ -157,7 +129,7 @@ if { $validate_required } {
 }
 
 # Create project
-create_project ${_xil_proj_name_} ./${_xil_proj_name_} -part xc7a50tftg256-1
+create_project ${_xil_proj_name_} $origin_dir/${_xil_proj_name_} -part xc7a50tftg256-1 -force
 
 # Set the directory path for the new project
 set proj_dir [get_property directory [current_project]]
@@ -237,120 +209,23 @@ if {[string equal [get_filesets -quiet sources_1] ""]} {
   create_fileset -srcset sources_1
 }
 
-# Set IP repository paths
-set obj [get_filesets sources_1]
-if { $obj != {} } {
-   set_property "ip_repo_paths" "[file normalize "$origin_dir/../../../../Vivado_Projects/ip_repo/axi_seven_seg_1_0"]" $obj
-
-   # Rebuild user ip_repo's index before adding any source files
-   update_ip_catalog -rebuild
+# ---- Repo-relative sources (edited from the write_project_tcl export) ----
+# Shared RTL first: block-design module references (axi_seven_seg_v1_0, ...) need it.
+set shared [file normalize $origin_dir/../shared_ip]
+set rtl {}
+foreach ip {common seven_seg adc_capture afe_ctl} {
+  set rtl [concat $rtl [glob -nocomplain $shared/$ip/rtl/*.v $shared/$ip/rtl/*.sv]]
 }
+add_files -norecurse -fileset [get_filesets sources_1] $rtl
+update_compile_order -fileset sources_1
 
-# Set 'sources_1' fileset object
-set obj [get_filesets sources_1]
-set files [list \
- [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/imports/hdl/axi_seven_seg_v1_0_S00_AXI.v"] \
- [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/new/seven_seg.v"] \
- [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/imports/hdl/axi_seven_seg_v1_0.v"] \
- [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/bd/design_1/design_1.bd"] \
-]
-add_files -norecurse -fileset $obj $files
-
-# Add local files from the original project (-no_copy_sources specified)
-set files [list \
- [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/bd/design_1/ip/design_1_mig_7series_0_1/mig_a.prj" ]\
- [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/bd/design_1/ip/design_1_mig_7series_0_1/mig_b.prj" ]\
-]
-set added_files [add_files -fileset sources_1 $files]
-
-#call make_wrapper to create wrapper files
-if { [get_property IS_LOCKED [ get_files -norecurse design_1.bd] ] == 1  } {
-  import_files -fileset sources_1 [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.gen/sources_1/bd/design_1/hdl/design_1_wrapper.v" ]
-} else {
-  set wrapper_path [make_wrapper -fileset sources_1 -files [ get_files -norecurse design_1.bd] -top]
-  add_files -norecurse -fileset sources_1 $wrapper_path
-}
-
-
-# Set 'sources_1' fileset file properties for remote files
-set file "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/imports/hdl/axi_seven_seg_v1_0_S00_AXI.v"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "file_type" -value "Verilog" -objects $file_obj
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "used_in" -value "synthesis implementation simulation" -objects $file_obj
-set_property -name "used_in_implementation" -value "1" -objects $file_obj
-set_property -name "used_in_simulation" -value "1" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
-
-set file "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/new/seven_seg.v"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "file_type" -value "Verilog" -objects $file_obj
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "used_in" -value "synthesis implementation simulation" -objects $file_obj
-set_property -name "used_in_implementation" -value "1" -objects $file_obj
-set_property -name "used_in_simulation" -value "1" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
-
-set file "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/imports/hdl/axi_seven_seg_v1_0.v"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "file_type" -value "Verilog" -objects $file_obj
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "used_in" -value "synthesis implementation simulation" -objects $file_obj
-set_property -name "used_in_implementation" -value "1" -objects $file_obj
-set_property -name "used_in_simulation" -value "1" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
-
-set file "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/sources_1/bd/design_1/design_1.bd"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "exclude_debug_logic" -value "0" -objects $file_obj
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "pfm_name" -value "" -objects $file_obj
-set_property -name "registered_with_manager" -value "1" -objects $file_obj
-set_property -name "used_in" -value "synthesis implementation simulation" -objects $file_obj
-set_property -name "used_in_implementation" -value "1" -objects $file_obj
-set_property -name "used_in_simulation" -value "1" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
-
-
-# Set 'sources_1' fileset file properties for local files
-set file "design_1_mig_7series_0_1/mig_a.prj"
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "scoped_to_cells" -value "design_1_mig_7series_0_1" -objects $file_obj
-set_property -name "scoped_to_ref" -value "" -objects $file_obj
-set_property -name "used_in" -value "synthesis" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
-
-set file "design_1_mig_7series_0_1/mig_b.prj"
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "scoped_to_cells" -value "design_1_mig_7series_0_1" -objects $file_obj
-set_property -name "scoped_to_ref" -value "" -objects $file_obj
-set_property -name "used_in" -value "synthesis" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
-
+# Block design from write_bd_tcl export (embeds the MIG .prj)
+source $origin_dir/src/bd/system_bd.tcl
+set bd_file [get_files -norecurse design_1.bd]
+save_bd_design
+close_bd_design [current_bd_design]
+set wrapper_path [make_wrapper -fileset sources_1 -files $bd_file -top]
+add_files -norecurse -fileset sources_1 $wrapper_path
 
 # Set 'sources_1' fileset properties
 set obj [get_filesets sources_1]
@@ -380,31 +255,16 @@ if {[string equal [get_filesets -quiet constrs_1] ""]} {
 # Set 'constrs_1' fileset object
 set obj [get_filesets constrs_1]
 
-# Add/Import constrs file and set constrs file properties
-set file "[file normalize ${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/constrs_1/new/main.xdc]"
-set file_added [add_files -norecurse -fileset $obj [list $file]]
-set file "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/constrs_1/new/main.xdc"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets constrs_1] [list "*$file"]]
-set_property -name "file_type" -value "XDC" -objects $file_obj
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "processing_order" -value "NORMAL" -objects $file_obj
-set_property -name "scoped_to_cells" -value "" -objects $file_obj
-set_property -name "scoped_to_ref" -value "" -objects $file_obj
-set_property -name "used_in" -value "synthesis implementation" -objects $file_obj
-set_property -name "used_in_implementation" -value "1" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
+# Add constraints from src/constraints
+set xdc_files [lsort [glob $origin_dir/src/constraints/*.xdc]]
+add_files -norecurse -fileset $obj $xdc_files
 
 # Set 'constrs_1' fileset properties
 set obj [get_filesets constrs_1]
 set_property -name "constrs_type" -value "XDC" -objects $obj
 set_property -name "name" -value "constrs_1" -objects $obj
-set_property -name "target_constrs_file" -value "$orig_proj_dir/oscope_microblaze_video.srcs/constrs_1/new/main.xdc" -objects $obj
+set_property -name "target_constrs_file" -value "$origin_dir/src/constraints/oscope_main.xdc" -objects $obj
 set_property -name "target_part" -value "xc7a50tftg256-1" -objects $obj
-set_property -name "target_ucf" -value "$orig_proj_dir/oscope_microblaze_video.srcs/constrs_1/new/main.xdc" -objects $obj
 
 # Create 'sim_1' fileset (if not found)
 if {[string equal [get_filesets -quiet sim_1] ""]} {
@@ -485,31 +345,6 @@ set_property -name "xsim.simulate.tcl.post" -value "" -objects $obj
 set_property -name "xsim.simulate.wdb" -value "" -objects $obj
 set_property -name "xsim.simulate.xsim.more_options" -value "" -objects $obj
 
-# Set 'utils_1' fileset object
-set obj [get_filesets utils_1]
-set files [list \
- [file normalize "${origin_dir}/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/utils_1/imports/synth_1/design_1_wrapper.dcp"] \
-]
-add_files -norecurse -fileset $obj $files
-
-# Set 'utils_1' fileset file properties for remote files
-set file "$origin_dir/../../../../Vivado_Projects/oscope_microblaze_video/oscope_microblaze_video.srcs/utils_1/imports/synth_1/design_1_wrapper.dcp"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets utils_1] [list "*$file"]]
-set_property -name "is_enabled" -value "1" -objects $file_obj
-set_property -name "is_global_include" -value "0" -objects $file_obj
-set_property -name "library" -value "xil_defaultlib" -objects $file_obj
-set_property -name "netlist_only" -value "0" -objects $file_obj
-set_property -name "path_mode" -value "RelativeFirst" -objects $file_obj
-set_property -name "scoped_to_cells" -value "" -objects $file_obj
-set_property -name "used_in" -value "synthesis implementation" -objects $file_obj
-set_property -name "used_in_implementation" -value "1" -objects $file_obj
-set_property -name "used_in_synthesis" -value "1" -objects $file_obj
-
-
-# Set 'utils_1' fileset file properties for local files
-# None
-
 # Set 'utils_1' fileset properties
 set obj [get_filesets utils_1]
 set_property -name "name" -value "utils_1" -objects $obj
@@ -522,10 +357,10 @@ catch {
 
 # Create 'synth_1' run (if not found)
 if {[string equal [get_runs -quiet synth_1] ""]} {
-    create_run -name synth_1 -part xc7a50tftg256-1 -flow {Vivado Synthesis 2023} -strategy "Vivado Synthesis Defaults" -report_strategy {No Reports} -constrset constrs_1
+    create_run -name synth_1 -part xc7a50tftg256-1 -flow {Vivado Synthesis 2024} -strategy "Vivado Synthesis Defaults" -report_strategy {No Reports} -constrset constrs_1
 } else {
   set_property strategy "Vivado Synthesis Defaults" [get_runs synth_1]
-  set_property flow "Vivado Synthesis 2023" [get_runs synth_1]
+  set_property flow "Vivado Synthesis 2024" [get_runs synth_1]
 }
 set obj [get_runs synth_1]
 set_property set_report_strategy_name 1 $obj
@@ -552,12 +387,11 @@ set_property -name "options.more_options" -value "" -objects $obj
 set obj [get_runs synth_1]
 set_property -name "constrset" -value "constrs_1" -objects $obj
 set_property -name "description" -value "Vivado Synthesis Defaults" -objects $obj
-set_property -name "flow" -value "Vivado Synthesis 2023" -objects $obj
+set_property -name "flow" -value "Vivado Synthesis 2024" -objects $obj
 set_property -name "name" -value "synth_1" -objects $obj
 set_property -name "needs_refresh" -value "1" -objects $obj
 set_property -name "part" -value "xc7a50tftg256-1" -objects $obj
 set_property -name "srcset" -value "sources_1" -objects $obj
-set_property -name "incremental_checkpoint" -value "$proj_dir/${_xil_proj_name_}.srcs/utils_1/imports/synth_1/design_1_wrapper.dcp" -objects $obj
 set_property -name "auto_incremental_checkpoint" -value "1" -objects $obj
 set_property -name "gen_reports_parallel" -value "1" -objects $obj
 set_property -name "rqs_files" -value "" -objects $obj
@@ -566,7 +400,6 @@ set_property -name "incremental_checkpoint.more_options" -value "" -objects $obj
 set_property -name "include_in_archive" -value "1" -objects $obj
 set_property -name "gen_full_bitstream" -value "1" -objects $obj
 set_property -name "write_incremental_synth_checkpoint" -value "0" -objects $obj
-set_property -name "auto_incremental_checkpoint.directory" -value "$proj_dir/${_xil_proj_name_}.srcs/utils_1/imports/synth_1" -objects $obj
 set_property -name "min_rqa_score" -value "0" -objects $obj
 set_property -name "strategy" -value "Vivado Synthesis Defaults" -objects $obj
 set_property -name "steps.synth_design.tcl.pre" -value "" -objects $obj
@@ -598,10 +431,10 @@ current_run -synthesis [get_runs synth_1]
 
 # Create 'impl_1' run (if not found)
 if {[string equal [get_runs -quiet impl_1] ""]} {
-    create_run -name impl_1 -part xc7a50tftg256-1 -flow {Vivado Implementation 2023} -strategy "Vivado Implementation Defaults" -report_strategy {No Reports} -constrset constrs_1 -parent_run synth_1
+    create_run -name impl_1 -part xc7a50tftg256-1 -flow {Vivado Implementation 2024} -strategy "Vivado Implementation Defaults" -report_strategy {No Reports} -constrset constrs_1 -parent_run synth_1
 } else {
   set_property strategy "Vivado Implementation Defaults" [get_runs impl_1]
-  set_property flow "Vivado Implementation 2023" [get_runs impl_1]
+  set_property flow "Vivado Implementation 2024" [get_runs impl_1]
 }
 set obj [get_runs impl_1]
 set_property set_report_strategy_name 1 $obj
@@ -1012,7 +845,7 @@ set_property -name "options.more_options" -value "" -objects $obj
 set obj [get_runs impl_1]
 set_property -name "constrset" -value "constrs_1" -objects $obj
 set_property -name "description" -value "Default settings for Implementation." -objects $obj
-set_property -name "flow" -value "Vivado Implementation 2023" -objects $obj
+set_property -name "flow" -value "Vivado Implementation 2024" -objects $obj
 set_property -name "name" -value "impl_1" -objects $obj
 set_property -name "needs_refresh" -value "1" -objects $obj
 set_property -name "part" -value "xc7a50tftg256-1" -objects $obj

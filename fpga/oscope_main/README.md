@@ -19,14 +19,15 @@ afe_ctl ◄── MicroBlaze ◄──── SmartConnect ◄────► MIG
 | `make gui` | `build.bat gui` | open in Vivado |
 | `make build` | `build.bat build` | synth + route, timing/utilization report |
 | `make bitstream` | `build.bat bitstream` | `.bit` + `.xsa` |
-| `make bdtcl` | `build.bat bdtcl` | export BD to `src/bd/system.tcl` |
+| `make bdtcl` | `build.bat bdtcl` | export BD to `src/bd/system_bd.tcl` |
 
-Shared RTL comes from `../shared_ip/<ip>/rtl` (added before the BD so module
-references resolve). Unit tests: `cd ../shared_ip/adc_capture && make sim`.
+`oscope_top_project.tcl` (a `write_project_tcl` export, edited to be repo-relative)
+creates the project: shared RTL from `../shared_ip/<ip>/rtl` first (so module references
+resolve), then the block design from `src/bd/system_bd.tcl`, then `src/constraints/*.xdc`. Unit tests: `cd ../shared_ip/adc_capture && make sim`.
 
 ## Creating the block design (one-time)
 
-`src/bd/system.tcl` doesn't exist yet. To make it:
+`src/bd/system_bd.tcl` currently holds the base design from `oscope_microblaze_video`. To make it:
 
 1. `cd ../archive && build.bat project oscope_microblaze_video` (or `make project PROJ=...`).
    Let Vivado 2024.1 upgrade the IP, then open the project.
@@ -39,10 +40,12 @@ references resolve). Unit tests: `cd ../shared_ip/adc_capture && make sim`.
    - `adc_capture/m_axis` → `axi_dma/S_AXIS_S2MM`; `axi_dma/M_AXI_S2MM` → SmartConnect,
    - `xlconcat` interrupts (vdma, dma s2mm, uart) → `axi_intc`,
    - make the ports external with the names below, then **Assign Addresses**, **Validate**.
-3. In the Tcl console: `write_bd_tcl -force <repo>/fpga/oscope_main/src/bd/system.tcl`
-4. `make proj` here. Commit `system.tcl`.
+3. In the Tcl console: `write_bd_tcl -force <repo>/fpga/oscope_main/src/bd/system_bd.tcl`
+4. `make proj` here. Commit `system_bd.tcl`.
 
-The MIG config is `src/bd/mig_b.prj` (same as the archived designs). If the exported
+The MIG config is `src/bd/mig_b.prj` (from `oscope_microblaze_video`). MIG keeps
+`mig_a.prj`/`mig_b.prj` as alternating save slots; `XML_INPUT_FILE` picks the live one.
+The only difference is the extra UI clocks: a = 200/50/100 MHz, b = 200/100 MHz. If the exported
 script writes its own copy of the MIG file via `write_mig_file_*`, this file is reference only.
 
 ### Top-level port names (must match `src/constraints/oscope_main.xdc`)
