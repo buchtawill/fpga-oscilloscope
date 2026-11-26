@@ -42,7 +42,9 @@ references resolve). Unit tests: `cd ../shared_ip/adc_capture && make sim`.
 3. In the Tcl console: `write_bd_tcl -force <repo>/fpga/oscope_main/src/bd/system.tcl`
 4. `make proj` here. Commit `system.tcl`.
 
-The MIG config is `src/bd/mig_b.prj` (same as the archived designs). If the exported
+The MIG config is `src/bd/mig_b.prj` (from `oscope_microblaze_video`). MIG keeps
+`mig_a.prj`/`mig_b.prj` as alternating save slots; `XML_INPUT_FILE` picks the live one.
+The only difference is the extra UI clocks: a = 200/50/100 MHz, b = 200/100 MHz. If the exported
 script writes its own copy of the MIG file via `write_mig_file_*`, this file is reference only.
 
 ### Top-level port names (must match `src/constraints/oscope_main.xdc`)

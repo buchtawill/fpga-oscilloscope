@@ -49,3 +49,22 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Findings: DDR3 is on bank 15 (bank-34 "conflict" resolved); ADC clock pin not in any XDC;
   system.tcl intentionally not hand-written, user will export from Vivado 2024.1;
   nothing compiled/simulated yet
+
+## [2026-11-25] query | Base project for oscope_main
+- Request: which archived project to start oscope_main's block design from
+- Did: read-only; recommended archive/oscope_microblaze_video
+- Findings: it has MIG + VDMA (MM2S) + VTC + vid_out + intc + UART + 7-seg; _tpg swaps VDMA for a
+  TPG (no frame buffer), adcstream has no video and only template ADC IP
+
+## [2026-11-25] query | mig_a.prj vs mig_b.prj
+- Request: what differs between mig_a and mig_b, are both needed
+- Did: diffed; noted in fpga/oscope_main/README.md
+- Findings: MIG writes alternating a/b files on each reconfigure; the BD's XML_INPUT_FILE selects
+  one. Only diff is extra-clock dividers (VCO 700 MHz): a → ui_addn_clk 200/50/100 MHz,
+  b → 200/100 MHz. video, video_tpg, ddr_test use b; base, adcstream use a. oscope_main needs only b.
+
+## [2026-11-25] query | Claude + Windows Vivado
+- Request: can Claude work with Vivado on Windows
+- Did: verified WSL → `cmd.exe /c C:\Xilinx\Vivado\2024.1\bin\vivado.bat -version` runs (2024.1, SW Build 5076996)
+- Findings: agents in WSL can drive Windows Vivado if the repo is on C:\ (/mnt/c/...); repo
+  currently lives in WSL home, which Windows Vivado can't use reliably
