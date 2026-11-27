@@ -1,3 +1,6 @@
+# Vivado runs under a systemd memory cap (see README: Memory limit for Vivado builds)
+VIVADO ?= $(CURDIR)/../../../tools/vivado_limited.sh
+
 PROJ_NAME := $(notdir $(CURDIR))
 
 all:
@@ -10,12 +13,12 @@ clean:
 	rm -rf .Xil NA $(PROJ_NAME)_proj
 
 project: clean
-	vivado -mode batch -source create_proj.tcl
+	$(VIVADO) -mode batch -source create_proj.tcl
 
 bitstream: project
-	vivado -mode batch -source export_bitstream.tcl
+	$(VIVADO) -mode batch -source export_bitstream.tcl
 
 bdtcl:
-	vivado -mode batch -source ../scripts/export_bd_tcl.tcl -tclargs $(CURDIR)
+	$(VIVADO) -mode batch -source ../scripts/export_bd_tcl.tcl -tclargs $(CURDIR)
 
 .PHONY: all clean project bitstream bdtcl
