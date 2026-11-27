@@ -27,6 +27,10 @@ resolve), then the block design from `src/bd/system_bd.tcl`, then `src/constrain
 
 ## Creating the block design (one-time)
 
+> **Done (2026-11-27).** `src/bd/system_bd.tcl` now includes `ad9215_capture` + AXI DMA
+> (added by `add_ad9215_capture.tcl`). The steps below describe the original plan; `adc_capture`
+> and `afe_ctl` were superseded by `ad9215_capture`.
+
 `src/bd/system_bd.tcl` currently holds the base design from `oscope_microblaze_video`. To make it:
 
 1. `cd ../archive && build.bat project oscope_microblaze_video` (or `make project PROJ=...`).

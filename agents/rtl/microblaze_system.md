@@ -1,7 +1,7 @@
 ---
 title: MicroBlaze System
 area: rtl
-updated: 2026-11-26
+updated: 2026-11-27
 sources: [fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_mblaze_adcstream/src/bd/design_1/design_1.bd]
 ---
 # MicroBlaze system (`design_1`)
@@ -57,6 +57,23 @@ replaced by:
 New CDC-13 Critical (1 endpoint, 148.5 MHz to ui_clk) is inside VDMA's own async line-buffer FIFO
 reset logic, IP-constrained false path.
 > [!unverified] CDC-13 judged benign, not waived yet.
+
+## ADC capture integration (2026-11-27, exported to `src/bd/system_bd.tcl`)
+Added by `fpga/oscope_main/add_ad9215_capture.tcl`. See [ad9215_capture architecture](ad9215_capture_arch.md).
+| Cell | Config | Address |
+|---|---|---|
+| `ad9215_capture_0` | module ref `ad9215_capture_wrapper` (DEPTH_LOG2 15), aclk = ui_clk, adc_clk 50 MHz | 0x44A1_0000 (4 KB) |
+| `axi_dma_adc` | AXI DMA 7.1, S2MM only, no SG, 16-bit stream, length width 23, burst 16; writes via `axi_smc_mem/S03` | 0x41E0_0000 |
+| `clk_wiz_adc` | MMCM, 100 MHz `ui_addn_clk_1` in, 50 MHz out (locked unused) | |
+| `irq_concat` | In0 VDMA mm2s, In1 DMA s2mm, In2 ad9215 irq, In3 UART -> `axi_intc_0/intr` | |
+| `trig_in_zero` | ties `trig_in` low (no trigger pin on rev A) | |
+`axi_periph` NUM_MI 6 (M04 DMA lite, M05 capture). Pins: `adc_clk_out` B4, `adc_pdwn` A4 (schematic-checked).
+
+MicroBlaze V has one external interrupt input (`Interrupt`; `Interrupt_Address`/`Ack` only in
+FAST mode, `C_USE_INTERRUPT=2`), so several sources need `axi_intc`. Currently NORMAL (1).
+
+Routed (2026-11-27): WNS +0.193 ns, WHS +0.025 ns, 19,480 LUT (60%), 20,798 FF, 28.5 RAMB36, 7 DSP.
+> [!unverified] `report_cdc` not reviewed for the new adc_clk crossings in the full design.
 
 ## AXI DMA S2MM buffering (from Vivado 2024.1 `axi_dma_v7_1` / `axi_datamover_v5_1` source)
 Store-and-forward FIFO depth = next power of 2 of (addr pipe depth 4 + 2) x max burst beats:

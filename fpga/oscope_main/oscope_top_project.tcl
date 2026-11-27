@@ -216,6 +216,13 @@ set rtl {}
 foreach ip {common seven_seg adc_capture afe_ctl} {
   set rtl [concat $rtl [glob -nocomplain $shared/$ip/rtl/*.v $shared/$ip/rtl/*.sv]]
 }
+# ad9215_capture: RTL + PeakRDL regblock (rdl/out is a build product; the Makefile runs `make regs` first)
+set rdl_out $shared/ad9215_capture/rdl/out
+foreach f [list $rdl_out/ad9215_capture_regs_pkg.sv $rdl_out/ad9215_capture_regs.sv] {
+  if {![file exists $f]} { error "$f missing: run `make -C ../shared_ip/ad9215_capture regs`" }
+  lappend rtl $f
+}
+set rtl [concat $rtl [glob $shared/ad9215_capture/rtl/*.v $shared/ad9215_capture/rtl/*.sv]]
 add_files -norecurse -fileset [get_filesets sources_1] $rtl
 update_compile_order -fileset sources_1
 

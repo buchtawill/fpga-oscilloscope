@@ -28,7 +28,7 @@
 #                               systemrdl-compiler), repo .venv. Build product: sim/elab/synth
 #                               regenerate it when the .rdl changes; never edit or commit rdl/out/.
 #   make clean                  remove build/ and rdl/out/
-# Vivado: uses $(XILINX_VIVADO) (set by settings64.sh); defaults to
+# Vivado: uses $(XILINX_VIVADO); on Linux it's resolved from tools/xilinx_env.sh, defaults to
 # C:/Xilinx/Vivado/2024.1 on Windows, where the .bat launchers are called.
 # One xvlog compile (build/.xvlog.stamp) covers RTL, BFM, testbench and all tests;
 # build/test_list.svh (includes + name -> object factory) is generated from
@@ -47,11 +47,18 @@ REGRESS_D15 ?= test_ramp_record test_decim_sample test_continuous
 ifeq ($(OS),Windows_NT)
 XILINX_VIVADO ?= C:/Xilinx/Vivado/2024.1
 BAT := .bat
+VIVADO := $(XILINX_VIVADO)/bin/vivado$(BAT)
+else
+# Linux: install path comes from the single source of truth, tools/xilinx_env.sh
+XILINX_VIVADO ?= $(shell bash -c 'source ../../../tools/xilinx_env.sh vivado >/dev/null 2>&1 && echo "$$XILINX_VIVADO"')
+VIVADO := $(abspath ../../../tools/vivado_limited.sh)
+endif
+ifeq ($(strip $(XILINX_VIVADO)),)
+$(error XILINX_VIVADO unresolved: check XILINX_ROOT / XILINX_VERSION in tools/xilinx_env.sh)
 endif
 XVLOG  := $(XILINX_VIVADO)/bin/xvlog$(BAT)
 XELAB  := $(XILINX_VIVADO)/bin/xelab$(BAT)
 XSIM   := $(XILINX_VIVADO)/bin/xsim$(BAT)
-VIVADO := $(XILINX_VIVADO)/bin/vivado$(BAT)
 
 ifeq ($(OS),Windows_NT)
 PEAKRDL ?= ../../../.venv/Scripts/peakrdl

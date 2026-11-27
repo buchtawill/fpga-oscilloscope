@@ -228,3 +228,11 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
   make test/regress; rtl/ad9215_capture_verif.md rewritten
 - Findings: regress 20/20 PASS (re-run independently); 11/11 mutations caught; no DUT bugs;
   several xsim 2024.1 SV bugs (see verif page)
+
+## [2026-11-27] build | ad9215_capture + AXI DMA integrated into oscope_main BD (Linux)
+- Request: retry the BD edit on the Linux build machine (Windows Vivado crashed in open_bd_design)
+- Did: fpga/oscope_main/add_ad9215_capture.tcl (one-shot): ad9215_capture_0 module ref, axi_dma_adc
+  (S2MM, simple, 16 b, 23 b length), clk_wiz_adc MMCM 50 MHz, irq_concat -> intc, ADC/AFE ports;
+  XDC B4/A4 + bank-35 IOSTANDARD; project tcl + Makefile add the RTL/regs; system_bd.tcl exported
+- Findings: no Vivado crash on Linux. Routed WNS +0.193 / WHS +0.025, 19.5k LUT (60%), 28.5 BRAM.
+  Fixes needed: wrapper FREQ_HZ removed, PLL->MMCM (REQP-1712), explicit IOSTANDARD (NSTD-1)

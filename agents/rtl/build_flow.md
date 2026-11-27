@@ -1,7 +1,7 @@
 ---
 title: Build Flow
 area: rtl
-updated: 2026-11-26
+updated: 2026-11-27
 sources: [fpga/oscope_main/, fpga/shared_ip/, fpga/archive/]
 ---
 # Build flow
@@ -49,6 +49,16 @@ fpga/
   (file-read failures in Vivado's own data dir; antivirus/file locking unverified).
   > [!unverified] Untried fixes: `config_ip_cache -disable_cache`, or `generate_target` +
   > serial OOC runs in `export_bitstream.tcl` before `launch_runs`.
+- Module-reference interface params are cached in `oscope_main_proj.gen/sources_1/bd/mref/<module>/component.xml`.
+  After changing `X_INTERFACE_PARAMETER` attributes, delete that dir (BD closed) or the old values stay.
+- Don't hardcode `FREQ_HZ` in module-ref attributes: MIG `ui_clk` is 87,504,375 Hz, not 87.5 MHz
+  (BD 41-237/238). Leave it out so the BD propagates the real clock.
+- `clk_wiz` as PLL fed by a MIG UI clock fails placement (REQP-1712: PLLE2 ZHOLD needs a
+  clock-capable pin). Use `PRIMITIVE MMCM`, as clk_wiz_vidout / clk_wiz_adc do.
+- XDC `IOSTANDARD ... [get_ports -of_objects [get_iobanks N]]` only matches ports already placed
+  when that line runs; put per-port IOSTANDARD after PACKAGE_PIN (else DRC NSTD-1 at bitgen).
+- 2026-11-27: on the Linux machine (Vivado 2024.1, under tools/vivado_limited.sh) open_bd_design,
+  BD edits, and a full bitstream build ran with no IPCACHE / "couldn't read file" crash.
 - Synth/impl Critical Warning Common 17-55 from `oscope_main.xdc` lines 47-72 (IOSTANDARD on
   empty banks 0/34/35 and `gain_ctl` pins). Pre-existing, unrelated to the BD.
 
