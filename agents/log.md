@@ -77,3 +77,154 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Findings: `build.bat proj` on Windows Vivado 2024.1 (driven from WSL) creates
   oscope_main_proj with no errors. system_bd.tcl was exported from an out-of-date/unvalidated
   BD (CRITICAL WARNING 2052); re-export after upgrading IP + validating.
+
+## [2026-11-26] query | How repos structure knowledge for AI agents
+- Request: general question on common README/knowledge layouts for AI agents in repos
+- Did: answered from general knowledge; no files changed besides this log
+
+## [2026-11-26] setup | Log only real work; drop CLAUDE.md
+- Request: log only when work is done, with the reason; merge CLAUDE.md into AGENTS.md
+- Why: logging every read-only question added noise; one tool-neutral entry file instead of
+  two identical copies
+- Did: RULES.md step 5 + log format (added `Why:` line); AGENTS.md wording; removed CLAUDE.md
+
+## [2026-11-26] query | Evaluate adc_capture, plan ad9215_capture
+- Request: review shared_ip/adc_capture against the AD9215 datasheet; advise on a register-driven
+  ad9215_capture front end and on streaming float vs raw samples
+- Why: user is re-architecting the ADC front end
+- Did: traced ADC nets in reva_artix.sch, updated pcb/adc_ad9215.md (pins, MODE strap, timing)
+- Findings: PDWN (A4) has a pull-up and is not driven by the current design, so the ADC stays in
+  standby. ADC clock pin is B4. MODE strap selects offset binary with DCS on.
+  Recommended raw left-justified int16 samples plus SW calibration instead of float32 in HW.
+
+## [2026-11-26] setup | Concise answers rule
+- Request: add a conciseness preference to AGENTS.md
+- Why: user prefers short answers by default
+- Did: AGENTS.md: answers concise unless detail is necessary or requested
+
+## [2026-11-26] query | BRAM budget + AXI DMA FIFO depth
+- Request: total BRAM, MicroBlaze V share, AXI DMA FIFO depth; does ad9215_capture need a BRAM FIFO
+- Why: sizing the new ad9215_capture buffering
+- Did: ran hierarchical utilization on the routed oscope_main checkpoint; read axi_dma/datamover
+  source; filed both into rtl/microblaze_system.md. Started a subagent writing the AD9215 BFM.
+
+## [2026-11-26] build | AD9215 BFM for ad9215_capture testbenches
+- Request: subagent-built SystemVerilog BFM of the AD9215 for the new capture core
+- Why: the new front end needs a realistic ADC model (latency, tOD window, OR, PDWN/wake)
+- Did: fpga/shared_ip/ad9215_capture/{Makefile, verif/ad9215_bfm.sv, verif/tb_ad9215_bfm.sv}
+- Findings: self-test PASS on xsim 2024.1 (Windows, run by hand; Makefile untested on Linux).
+  xsim leaks fork/join_none processes per clock edge (about 5 KB per sample), so the BFM uses NBA ticks plus queues.
+  OR threshold is not specified in the datasheet; the model asserts OR when the rounded code falls outside 0..1023.
+
+## [2026-11-26] edit | ad9215_capture RTL started + verification plan
+- Request: build ad9215_capture (SystemRDL regs, SV RTL, Verilog wrapper, Makefiles) at 50 MSPS
+  with the pre-trigger history in BRAM; then plan the testbenches before any subsystem TB
+- Why: replacing the legacy adc_capture front end; user wants the test strategy reviewed first
+- Did: rdl/ad9215_capture.rdl; generated rtl/regs/ (PeakRDL regblock, AXI4-Lite) and
+  sw/ad9215_capture_regs.h; rtl/ad9215_capture_pkg.sv, ad9215_adc_if.sv, ad9215_decim.sv,
+  ad9215_trigger.sv (not compiled yet). Saved the draft plan as rtl/ad9215_capture_verif.md.
+  PeakRDL installed in .venv.
+- Findings: legacy adc_capture had no pre-trigger (FIFO only), so BRAM ring is new logic.
+  100 MSPS needs the AD9215-105 part.
+
+## [2026-11-26] edit | ad9215_capture verif scope narrowed
+- Request: drop L3/L4, keep SVA; check whether the register map is done before architecting
+- Why: user wants the unit encapsulated (DMA = validated IP, AXIS sink) and the control-block
+  architecture settled before the testbench plan
+- Did: rtl/ad9215_capture_verif.md (decisions + on-hold note)
+- Findings: RDL is drafted and generated (regblock, C header) but unreviewed; no top, acq FSM,
+  BRAM ring, readout or CDC RTL exists yet. CTRL has no RELEASE although cmd_e has CMD_RELEASE.
+
+## [2026-11-26] edit | ad9215_capture record header + PRE_LEN default
+- Request: drop magic/version, keep seq and pre_len (default half the record), add average
+- Why: records must be self-describing in DDR (continuous mode overwrites REC_* registers)
+- Did: rdl/ad9215_capture.rdl: 40-byte AXIS record header documented (flags, seq, n_samples,
+  pre_len, 64-bit timestamp, min, max, ovr count, 64-bit sum); PRE_LEN/POST_LEN reset 2048/2048.
+  Regenerated rtl/regs/ + sw header; added `make regs` (the RDL referenced it, it didn't exist).
+- Findings: average is sent as a sum (SW divides) to avoid a non-power-of-2 divider in RTL.
+
+## [2026-11-26] edit | ad9215_capture ring default 32K samples
+- Request: use 32K samples instead of 16K
+- Why: BRAM is not the tight budget (63.5 of 75 RAMB36 free; LUTs are at 69%)
+- Did: rtl/ad9215_capture_verif.md design assumption updated (32K x 16 = 16 RAMB36)
+
+## [2026-11-26] query | LUT breakdown of oscope_main
+- Request: what uses the most LUTs; break down the current design
+- Why: LUTs (69%) are the tight budget before adding ad9215_capture + AXI DMA
+- Did: report_utilization -hierarchical on the routed oscope_main checkpoint (Vivado 2024.1,
+  batch); filed the table + SmartConnect split proposal in rtl/microblaze_system.md
+- Findings: SmartConnect alone is 10.9k LUTs (48%): one 4x5 crossbar mixing memory and
+  AXI-Lite peripherals, plus a 148.5 MHz clock crossing for VDMA
+
+## [2026-11-26] build | Split SmartConnect in oscope_main BD
+- Request: subagent splits axi_smc in oscope_main_proj; build must never write src/bd;
+  export only after a successful bitstream
+- Why: SmartConnect was 48% of LUTs; LUT budget needed for ad9215_capture + AXI DMA
+- Did: (subagent) design_1 in oscope_main_proj: axi_smc_mem + axi_periph, VDMA MM2S on ui_clk;
+  bitstream + XSA built; created fpga/oscope_main/export_bd.tcl (bitstream-gated, not run).
+  Updated rtl/microblaze_system.md, rtl/build_flow.md (was stale: system.tcl, create_proj.tcl).
+- Findings: LUTs 22,636 to 15,680; WNS 0.183 ns. Vivado 2024.1 IP-cache crash in launch_runs
+  (workaround in build_flow.md). src/bd/system_bd.tcl NOT yet updated. BD backup:
+  scratchpad/bd_split/design_1.bd.bak (temp dir).
+
+## [2026-11-26] query | Why Vivado crashed during the BD split build
+- Request: why did Vivado crash so many times
+- Why: crash will recur on future multi-IP BD changes
+- Did: read subagent scratch logs + hs_err dump; added evidence and untried fixes to rtl/build_flow.md
+- Findings: all crashes at the parallel IP-cache check (runCacheChecks finishWork); first one
+  "couldn't read" an xgui Tcl file that exists. Consistent with a threading race in Vivado.
+
+## [2026-11-26] edit | ad9215_capture: auto release, ERR_STATUS, WAIT_FOR_TRIGGER
+- Why: user decisions on the front end controller architecture
+- Did: pkg: ACQ_WAIT -> ACQ_WAIT_FOR_TRIGGER, CMD_RELEASE removed; RDL: ERR_STATUS @0x44
+  (CFG, DECIM_CFG, ARM_BUSY, AFE_WRITE), IRQ ERR bit, STATUS.CFG_ERR removed; regenerated regs.
+  Architecture in rtl/ad9215_capture_arch.md. Two-stage decimation deferred.
+
+## [2026-11-26] edit | ad9215_capture: low-Z clamp, settle on GAIN only
+- Why: user decisions (relay settle only when GAIN changes; opt-in OR-triggered 50 ohm clamp)
+- Did: RDL: CTRL.OHSHIT_LOWZ_CLAMP (reset 0), ERR_STATUS.LOWZ_CLAMP, LOWZ_CLAMP_OR_COUNT @0x48
+  (default 64); SETTLE_CYCLES doc; regenerated regs; updated rtl/ad9215_capture_arch.md
+
+## [2026-11-26] edit | ad9215_capture: settle timer on any AFE write
+- Why: user decision; all AFE outputs (gain_ctl, k1k0, k_50ohm, k_acCplBar) switch relays.
+  Supersedes "settle only on GAIN change" in the previous entry.
+- Did: RDL SETTLE_CYCLES / STATUS.AFE_SETTLING docs (any AFE write or low-Z clamp); regs regenerated
+
+## [2026-11-26] edit | ad9215_capture: descriptive DECIM field names
+- Why: user found RATIO / AVG_LOG2 unclear
+- Did: DECIM.MODE/AVG_LOG2/RATIO -> DECIM_MODE/AVG_COUNT_LOG2/DECIM_FACTOR in RDL, pkg
+  (avg_count_log2, decim_factor), ad9215_decim.sv ports; regs regenerated
+
+## [2026-11-26] edit | ad9215_capture: descriptive field names + decimation in header
+- Why: user wants self-explanatory field names; SW needs the decimation factor per record
+  for the time axis
+- Did: RDL fields N/TS/CYCLES/LEVEL/HYST -> NUM_SAMPLES, NUM_OR_SAMPLES, NUM_RECORDS,
+  TIMESTAMP, ACLK_CYCLES, LEVEL_Q15, HYSTERESIS_Q15; header bytes 36-38 = DECIM_FACTOR,
+  AVG_COUNT_LOG2; regs regenerated; rtl/ad9215_capture_arch.md updated
+
+## [2026-11-26] build | ad9215_capture RTL implemented (subagent)
+- Why: implement the agreed architecture before planning verification
+- Did: full RTL + wrapper, modular test source (TEST_* block at 0x80, replaces ADC_CTRL test
+  fields), scripts/ooc_synth.tcl, make elab/synth; PeakRDL cpuif now axi4-lite-flat
+- Findings: elab 0 warnings; BFM PASS; OOC 2.2k LUT, 16 RAMB36, timing met at 100 MHz adc_clk.
+  Stats moved to an aclk pre-scan (+375 us/record). Scratch smoke TB exists only in temp dir.
+
+## [2026-11-26] build | ad9215_capture RTL implemented (subagent)
+- Why: implement the agreed architecture before planning verification
+- Did: full RTL + wrapper, modular test source (TEST_* block at 0x80, replaces ADC_CTRL test
+  fields), scripts/ooc_synth.tcl, make elab/synth; PeakRDL cpuif now axi4-lite-flat
+- Findings: elab 0 warnings; BFM PASS; OOC 2.2k LUT, 16 RAMB36, timing met at 100 MHz adc_clk.
+  Stats moved to an aclk pre-scan (+375 us/record). Scratch smoke TB exists only in temp dir.
+
+## [2026-11-27] build | ad9215_capture trailer + regs as build product
+- Why: remove the 375 us stats pre-scan (blind time); RDL is the only register source of truth
+- Did: (subagent) readout = 32 B header, samples, 24 B trailer (stats, sent count, status);
+  2,063 LUT, timing met. Moved PeakRDL outputs rtl/regs/ + sw/ to rdl/out/ (gitignored, make
+  regenerates); added repo requirements.txt (PeakRDL). Arch page updated.
+
+## [2026-11-27] build | ad9215_capture testbench (subagent)
+- Why: unit-level verification before BD integration
+- Did: verif/ tb_top/tb_pkg/tb_sva/tb_if, 16 tests (one file each), RDL-generated tb regs,
+  make test/regress; rtl/ad9215_capture_verif.md rewritten
+- Findings: regress 20/20 PASS (re-run independently); 11/11 mutations caught; no DUT bugs;
+  several xsim 2024.1 SV bugs (see verif page)

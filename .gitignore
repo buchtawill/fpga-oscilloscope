@@ -36,3 +36,5 @@ Outverilog.txt
 # Vivado project build dirs (recreated by create_proj.tcl)
 *_proj/
 NA/
+
+.venv

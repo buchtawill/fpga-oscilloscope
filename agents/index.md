@@ -21,4 +21,6 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 - [MicroBlaze system](rtl/microblaze_system.md): block design, MIG, AXI, peripherals
 - [Video pipeline](rtl/video_pipeline.md): VTC, TPG, VDMA, AXI4-Stream to video out
 - [Custom IP](rtl/custom_ip.md): `fpga/shared_ip` cores (adc_capture, afe_ctl, axil_slave) + legacy ip_repo
+- [ad9215_capture architecture](rtl/ad9215_capture_arch.md): datapath, HW/SW split, ring FSM, record header, register map, open questions (draft)
+- [ad9215_capture verification](rtl/ad9215_capture_verif.md): xsim SV testbench, test list, how to run, xsim bugs, open items
 - [Build flow](rtl/build_flow.md): oscope_main scripts, shared_ip sims, archive

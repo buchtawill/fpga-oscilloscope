@@ -28,8 +28,10 @@ External references: [writeup PDF](https://buchtawill.github.io/documents/fpga_w
    have to rediscover (a pin mapping, a timing number, why a design choice was
    made, a bug and its fix) goes into the relevant page, or a new page.
 4. **Update `index.md`** if you created, renamed, or removed a page.
-5. **Append to `log.md`.** Always, even for read-only questions. Never edit or
-   delete earlier entries.
+5. **Append to `log.md` only when it helps a future agent**: source/RTL/build changes,
+   design decisions, builds or sims with results. Skip questions, and skip wiki-only
+   edits (the page itself is the record). Keep entries to about 4 lines, and say *why*
+   the work was done, not just what. Never edit or delete earlier entries.
 
 ## Operations
 
@@ -63,11 +65,13 @@ External references: [writeup PDF](https://buchtawill.github.io/documents/fpga_w
 
 ## log.md format
 
-Append-only. One entry per interaction, newest at the bottom:
+Append-only. One entry per interaction that did work (see workflow step 5), newest
+at the bottom:
 
 ```markdown
 ## [YYYY-MM-DD] <ingest|query|lint|edit|build|setup> | <short title>
 - Request: one line on what was asked
+- Why: the motivation / problem being solved
 - Did: what changed (files touched, pages updated)
 - Findings: anything notable (optional)
 ```
