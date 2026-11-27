@@ -222,7 +222,8 @@ foreach f [list $rdl_out/ad9215_capture_regs_pkg.sv $rdl_out/ad9215_capture_regs
   if {![file exists $f]} { error "$f missing: run `make -C ../shared_ip/ad9215_capture regs`" }
   lappend rtl $f
 }
-set rtl [concat $rtl [glob $shared/ad9215_capture/rtl/*.v $shared/ad9215_capture/rtl/*.sv]]
+# *.mem: sine table for ad9215_sine_lut ($readmemh); without it the ROM synthesizes to zeros
+set rtl [concat $rtl [glob $shared/ad9215_capture/rtl/*.v $shared/ad9215_capture/rtl/*.sv $shared/ad9215_capture/rtl/*.mem]]
 add_files -norecurse -fileset [get_filesets sources_1] $rtl
 update_compile_order -fileset sources_1
 

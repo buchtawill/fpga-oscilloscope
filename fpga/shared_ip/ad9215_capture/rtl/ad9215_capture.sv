@@ -185,6 +185,8 @@ module ad9215_capture
             live_q            <= '0;
             live_q.offset_bin <= 1'b1;          // RDL reset value
             live_q.test_amplitude <= 12'd256;
+            live_q.test_p2p   <= 11'd512;
+            live_q.test_duty  <= 17'd32768;
             live_q.lowz_count <= 16'd64;
         end else if (live_valid_c) begin
             live_q <= live_c;
@@ -254,6 +256,8 @@ module ad9215_capture
         .amplitude     (live_q.test_amplitude),
         .offset        (live_q.test_offset),
         .constant_code (live_q.test_constant),
+        .p2p           (live_q.test_p2p),
+        .duty          (live_q.test_duty),
         .in_code       (adc_code),
         .in_ovr        (adc_ovr),
         .out_code      (tst_code),

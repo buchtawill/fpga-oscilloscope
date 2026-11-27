@@ -236,3 +236,36 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
   XDC B4/A4 + bank-35 IOSTANDARD; project tcl + Makefile add the RTL/regs; system_bd.tcl exported
 - Findings: no Vivado crash on Linux. Routed WNS +0.193 / WHS +0.025, 19.5k LUT (60%), 28.5 BRAM.
   Fixes needed: wrapper FREQ_HZ removed, PLL->MMCM (REQP-1712), explicit IOSTANDARD (NSTD-1)
+
+## [2026-11-27] build | Scripted Vitis workspace + color_bars / ddr_test apps
+- Request: Vitis project like motion_capture's create_vitis.py, color bars + full 256 MB DDR test
+- Did: software/oscope_main (Makefile, scripts/{vitis_common,create_vitis,build_app_only}.py,
+  run_app.tcl, apps/color_bars, apps/ddr_test with LMB-only lscript.ld); both ELFs build. Apps by subagent.
+- Findings: Xil_DCacheDisable is a no-op on MicroBlaze V; ddr_test switched to invalidate-before-read.
+  Not run on HW (no JTAG on this machine).
+
+## [2026-11-27] query | FT2232H USB/JTAG enumeration failure (bring-up after 2 years)
+- Why: Linux host could not enumerate the board's FT2232H (Cannot enable, then error -71)
+- Findings: bad USB cable + poor mini-B seating (user-confirmed). Schematic checks of FT1 support
+  circuitry all OK. JTAG now works; details in pcb/errata.md (Bring-up notes).
+
+## [2026-11-27] build | ad9215_capture waveform generator (square/duty, triangle, CORDIC sine)
+- Why: richer RTL test waveforms in p2p / offset / DDS terms without the ADC (bring-up, SW dev)
+- Did: patterns 8-10 in ad9215_test_src (shared phase acc + multiplier), new rtl/ad9215_cordic.sv
+  (16-stage pipelined), RDL TEST_P2P @0x90 / TEST_DUTY @0x94 (live cfg CDC); 5 tests test_wavegen_*,
+  bit-exact + real-math ref model; legacy 3-6 kept bit-exact; arch + verif pages updated
+- Findings: regress 25/25 PASS; OOC +1,040 LUT / +1,052 FF / 0 DSP, WNS adc_clk +1.026 / aclk +1.649.
+  New .sv file: existing oscope_main_proj must add it (project tcl globs rtl/*.sv on re-create).
+
+## [2026-11-27] build | ddr_test PASS on hardware
+- Why: validate the DDR3/MIG interface of the new oscope_main design
+- Findings: data bus, address bus, byte lanes, full 256 MB addr-in-addr + inverse all PASS,
+  0 errors, ~3 min. First JTAG + UART bring-up of the oscope_main bitstream.
+
+## [2026-11-27] build | ad9215_capture: CORDIC sine replaced by quarter-wave table
+- Why: user: 957 LUT / 889 FF CORDIC buys nothing at 10 bit; LUTs scarce (oscope_main 60 %), BRAM free
+- Did: rtl/ad9215_sine_lut.sv (1024 x 17 centred quarter table, 1 RAMB18, 3 clk), committed
+  rtl/ad9215_sine_lut.mem from scripts/gen_sine_lut.py; ad9215_cordic.sv deleted; delay line 3 clk;
+  OOC read_mem, Makefile copies .mem to xsim run dirs; TB table model from $sin + analytic error bound
+- Findings: regress 25/25 PASS; OOC 2,176 LUT / 3,560 FF / +1 RAMB18 (CORDIC: 3,105 / 4,421),
+  WNS +1.050 / +1.418. oscope_main project must add rtl/*.mem (not done: out of scope).

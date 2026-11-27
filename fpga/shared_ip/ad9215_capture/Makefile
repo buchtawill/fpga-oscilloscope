@@ -81,6 +81,9 @@ TB_SRCS   := $(REGS_DIR)/ad9215_capture_tb_regs_pkg.sv verif/ad9215_bfm.sv verif
 TEST_SRCS := $(wildcard verif/tests/*.sv)
 TESTS     := $(filter-out test_base,$(basename $(notdir $(wildcard verif/tests/test_*.sv))))
 SRCS      := $(RTL) $(TB_SRCS)
+# $readmemh tables (committed, scripts/gen_sine_lut.py): opened by name from the xsim run
+# directory, so they are copied next to every run; OOC synth reads them with read_mem
+MEMS      := $(wildcard rtl/*.mem)
 
 XPM  := $(XILINX_VIVADO)/data/ip/xpm
 LIBS := $(XPM)/xpm_cdc/hdl/xpm_cdc.sv $(XPM)/xpm_memory/hdl/xpm_memory.sv \
@@ -131,6 +134,7 @@ test: $(if $(NOBUILD),,$(SNAP_STAMP))
 	@echo "test $(TEST) seed $(SEED) depth $(DEPTH) -> $(LOG)"
 	@echo "-testplusarg TEST=$(TEST) -testplusarg SEED=$(SEED) -sv_seed $(SEED) $(foreach p,$(PLUSARGS),-testplusarg $(p))" > build/logs/$(TEST)_d$(DEPTH)_s$(SEED).opt
 	@rm -rf $(RUN_DIR) && mkdir -p $(RUN_DIR)/xsim.dir && cp -r build/xsim.dir/$(SNAP) $(RUN_DIR)/xsim.dir/
+	@cp $(MEMS) $(RUN_DIR)/
 	@cd $(RUN_DIR) && $(XSIM) $(SNAP) -R -f ../../logs/$(TEST)_d$(DEPTH)_s$(SEED).opt -log ../../../$(LOG) > /dev/null 2>&1 || true
 	@grep -E "^(PASS|FAIL) " $(LOG) || echo "FAIL $(TEST) seed=$(SEED) (no result line, see $(LOG))"
 	@grep -q "^PASS $(TEST) " $(LOG) && ! grep -qE "^(Error|ERROR|Fatal|FATAL)" $(LOG) && rm -rf $(RUN_DIR)
@@ -140,6 +144,7 @@ waves: $(COMPILE_STAMP)
 	echo "-generic_top DEPTH_LOG2=$(DEPTH)" > build/elab_tb_top_d$(DEPTH).opt
 	cd build && $(XELAB) tb_top glbl -L unisims_ver -f elab_tb_top_d$(DEPTH).opt -debug typical -snapshot $(SNAP)_dbg
 	echo "-testplusarg TEST=$(TEST) -testplusarg SEED=$(SEED) -sv_seed $(SEED)" > build/logs/waves.opt
+	cp $(MEMS) build/
 	cd build && $(XSIM) $(SNAP)_dbg -gui -f logs/waves.opt
 
 JOBS ?= 4
@@ -152,6 +157,7 @@ tests:
 # ---------------------------------------------------------------- standalone TB / RTL
 sim: $(COMPILE_STAMP)
 	cd build && $(XELAB) $(TB) glbl -L unisims_ver -debug typical -snapshot $(TB)
+	cp $(MEMS) build/
 	cd build && $(XSIM) $(TB) -R -log $(TB).sim.log
 	grep -q '^PASS' build/$(TB).sim.log
 

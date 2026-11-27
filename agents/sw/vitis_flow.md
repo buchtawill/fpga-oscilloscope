@@ -36,6 +36,9 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 - `Xil_DCacheDisable()` / `Xil_ICacheDisable()` are **empty macros** in the MicroBlaze V standalone
   BSP (`xil_cache.h`). Caches stay on. ddr_test relies on the write-through D-cache + invalidate
   before every read-back instead.
-- > [!unverified] Nothing run on hardware yet (no JTAG on the Linux build machine): VDMA output,
-  > R/G/B lane order (`put_pixel()` assumes memory bytes B,G,R), the xsdb MicroBlaze V target
-  > filter in `run_app.tcl`, and ddr_test duration.
+- **HW-verified 2026-11-27:** `make run APP=ddr_test` (JTAG on the Linux machine, UART on
+  `/dev/ttyUSB1` 115200): all 5 tests PASS, 0 errors over 256 MB, about 3 min total. xsdb shows
+  MicroBlaze V as `RISC-V` -> `Hart #0`, which appears a moment after programming
+  (`run_app.tcl` retries for up to 5 s).
+- > [!unverified] color_bars not run yet: VDMA output and R/G/B lane order (`put_pixel()`
+  > assumes memory bytes B,G,R).

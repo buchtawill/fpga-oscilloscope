@@ -1,13 +1,14 @@
 ---
 title: ad9215_capture architecture
 area: rtl
-updated: 2026-11-26
-sources: [fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_capture_pkg.sv]
+updated: 2026-11-27
+sources: [fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_capture_pkg.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_test_src.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_sine_lut.sv, fpga/shared_ip/ad9215_capture/scripts/gen_sine_lut.py]
 ---
 # ad9215_capture architecture
 
-**Status (2026-11-26):** RTL implemented, compiles/elaborates clean (xsim 2024.1), OOC impl meets
-timing at aclk 87.5 / adc_clk 100 MHz. No real testbenches yet (BFM self-test passes).
+**Status (2026-11-27):** RTL implemented and verified ([verification](ad9215_capture_verif.md)),
+OOC impl meets timing at aclk 87.5 / adc_clk 100 MHz. Waveform generator (test patterns 8-10)
+added 2026-11-27.
 
 Front end controller for the [AD9215](../pcb/adc_ad9215.md) and the
 [analog front end](../pcb/analog_front_end.md). Test plan: [verification](ad9215_capture_verif.md).
@@ -94,11 +95,65 @@ unchanged (COMPLETE). Any abort: no REC_DONE, REC_COUNT/seq/REC_* unchanged.
 | 0x34-0x40 | PRE_LEN, POST_LEN, HOLDOFF, AUTO_TIMEOUT (field NUM_SAMPLES) | defaults 2048, 2048, 0, 100,000 |
 | 0x44 | ERR_STATUS | sticky W1C: CFG, DECIM_CFG, ARM_BUSY, AFE_WRITE, LOWZ_CLAMP |
 | 0x48 | LOWZ_CLAMP_OR_COUNT.NUM_OR_SAMPLES | consecutive full-rate OR samples to fire the clamp, default 64 |
-| 0x80 | TEST_CTRL.PATTERN_SELECT[3:0] | 0 ADC, 1 const, 2 ramp, 3 saw, 4 square, 5 triangle, 6 sine, 7 PRBS-15, 8-15 = ADC |
-| 0x84 | TEST_PHASE_INC | DDS increment: f = inc x f_adc / 2^32 |
-| 0x88 | TEST_AMPLITUDE.PEAK_AMPLITUDE_CODES | default 256 |
-| 0x8C | TEST_DC | OFFSET_CODES (signed), CONSTANT_CODE (signed 10 bit) |
+| 0x80 | TEST_CTRL.PATTERN_SELECT[3:0] | 0 ADC, 1 const, 2 ramp, 3 saw, 4 square, 5 triangle, 6 sine (ROM), 7 PRBS-15, 8 square (duty), 9 triangle (p2p), 10 sine (table), 11-15 = ADC |
+| 0x84 | TEST_PHASE_INC | DDS increment, shared by 3-6 and 8-10: f = inc x f_adc / 2^32 |
+| 0x88 | TEST_AMPLITUDE.PEAK_AMPLITUDE_CODES | patterns 3-6 only, default 256 |
+| 0x8C | TEST_DC | OFFSET_CODES (signed 12 bit, patterns 3-6 and 8-10), CONSTANT_CODE (signed 10 bit) |
+| 0x90 | TEST_P2P.PEAK_TO_PEAK_CODES[10:0] | patterns 8-10, default 512 |
+| 0x94 | TEST_DUTY.HIGH_FRACTION_Q16[16:0] | pattern 8: high while phase[31:16] < value; 0 = always low, >= 65536 = always high; default 32768 |
 | 0x50-0x68 | REC_* | last complete record (header + trailer values), updated with REC_DONE; REC_COUNT.NUM_RECORDS (debug) |
+
+## Test waveform generator (patterns 8-10, added 2026-11-27)
+Square with duty, triangle and table sine, configured in peak-to-peak codes. The legacy
+patterns 3-6 (peak amplitude, ROM sine) are kept bit-exact for compatibility; 8-10 are the
+recommended ones (3-6 could be retired later, the ROM sine costs ~100 LUT).
+- **Frequency:** the one shared 32-bit phase accumulator (only one pattern is active, so
+  per-generator accumulators buy nothing). f_out = TEST_PHASE_INC x f_adc / 2^32.
+  Resolution f_adc / 2^32 = 11.6 mHz at 50 MHz (23.3 mHz at 100 MHz). Useful range
+  0 (inc 0: DC, frozen phase) .. f_adc / 2 (inc 2^31: Nyquist, square/triangle alternate);
+  inc > 2^31 aliases to f_adc - f (time-reversed waveform). Frequency changes are
+  phase-continuous (accumulator never reset except by adc_clk reset).
+- **Wave:** w in signed Q2.16 (18 bit, +1.0 = 65536), phase 0 = start of period:
+  square `+1 while phase[31:16] < HIGH_FRACTION_Q16 else -1`; triangle `-1` at phase 0,
+  `+1` at phase 1/2 (17 phase bits: q = {phase[30:15],0}, rising `q - 65536`, falling `65536 - q`);
+  sine `sin(2 pi phase / 2^32)` from the quarter-wave table.
+- **Scaling (1 DSP48, shared with patterns 3-6):** `v = OFFSET_CODES + floor(P2P x w / 2^17 + 1/2)`
+  (round half up), computed 15 bit wide, then saturated to -512..511. Square/triangle extremes
+  are exactly `offset + ceil(p2p/2)` and `offset - floor(p2p/2)`, so high - low = P2P. Code
+  space is -512..511, so full scale without clipping is P2P 1023 with OFFSET -1. Legacy 3-6
+  use the same multiplier: `amp x (w15 << 2)`, identical result.
+- **OR / saturation:** per sample, OR = 1 exactly when that sample was clamped (like the ADC
+  OR pin), any mix of offset and P2P; offset alone out of range (P2P 0, |offset| > 511) gives
+  OR on every sample. The trailer OR count / ANY_OR / IRQ OVR follow. Test-source OR does
+  not fire the low-Z clamp (unchanged).
+- **Sine table (`rtl/ad9215_sine_lut.sv`, replaced the CORDIC 2026-11-27):** quarter-wave
+  ROM, 1024 x 17 bit in one RAMB18, indexed by phase[29:20] (12 phase bits with the quadrant
+  phase[31:30]). `ROM[i] = round(65536 sin((2i+1) pi / 4096))`: centred on the bins, so the
+  mirrored index (quadrants 1, 3) is `~i`, no 1025th entry; values 50..65536, never exactly 0.
+  Negated for phase[31] = 1. Latency 3 adc_clk (BRAM read, BRAM output register, unfold).
+  Error vs sin: half a bin in phase (pi/4096 = 7.7e-4) + table rounding, so after scaling
+  |code - (offs + p2p/2 sin)| <= 1/2 + p2p/2 (pi/4096 + 1/65536), i.e. +-1 code (P2P <= 1023).
+  Contents: `rtl/ad9215_sine_lut.mem` ($readmemh, committed), generated by
+  `scripts/gen_sine_lut.py` (no $sin in synthesis). The .mem is opened by name: OOC synth uses
+  `read_mem`, the Makefile copies it into every xsim run dir; a missing / short file gives a
+  sim `$error` (ROM[1023] != 0x10000).
+  Why not the CORDIC: for a 10-bit output the 16-stage pipelined CORDIC (957 LUT / 889 FF)
+  bought nothing visible; LUTs are the scarce resource (oscope_main at 60 %), BRAM is not
+  (28.5 / 75), and the table costs 44 LUT / 18 FF + 1 RAMB18.
+- **Alignment:** square/triangle use phase[31:15] delayed 3 clk (= table latency) so all three
+  generators see the same phase: switching 8/9/10 is phase-coherent (a sine rising zero
+  crossing lines up with the square rising edge). Table and delay run free (no enable), so a
+  pattern switch has no warm-up.
+- **Pipeline / latency:** pattern mux at s2 as before, so a PATTERN_SELECT change takes effect
+  3 adc_clk after it reaches adc_clk; ADC passthrough latency stays 5 clk (trigger/timestamp
+  alignment unchanged). The output sample of 8-10 uses the accumulator value 6 clk old
+  (3-6: 4 clk); no observable effect besides a constant phase offset.
+- **Config / CDC:** TEST_P2P and TEST_DUTY join `live_cfg_t` on the existing live
+  `ad9215_cdc_hs` channel (re-sent continuously, the whole struct lands in one adc_clk cycle),
+  so each register value changes atomically and glitch-free; values written in separate AXI
+  writes may land in different handshake words (a few adc_clk of the intermediate mix).
+  Reset values in the adc_clk `live_q` copy match the RDL defaults.
+- **Reset:** adc_clk reset clears the phase accumulator and pipeline; no other enable.
 
 ## Implementation (fpga/shared_ip/ad9215_capture/rtl)
 Register RTL + C header are build products: `make regs` generates them into `rdl/out/` (gitignored,
@@ -120,9 +175,20 @@ ad9215_capture_wrapper.v -> ad9215_capture
 - Live config (OFFSET_BIN, test source, low-Z enable/count) crosses on its own handshake.
 - Low-Z clamp: 32-sample cooldown between fires; k_50ohm forced to parameter `K_50OHM_ON`
   (default 1) while ERR_STATUS.LOWZ_CLAMP is set; header AFE field shows the actual pin state.
-- Test source adds 5 cycles latency in every pattern; its OR does not fire the clamp.
-- OOC (xc7a50tftg256-1, `make synth`): 2,063 LUT, 3,369 FF, 16 RAMB36, 1 DSP; WNS +1.215 ns
-  (adc_clk 100 MHz), +1.974 ns (aclk); report_cdc only Info + 1 expected warning (async trig_in).
+- Test source adds 5 cycles latency in every pattern (sample in to sample out); its OR does
+  not fire the clamp.
+- OOC (xc7a50tftg256-1, `make synth`, 2026-11-27, waveform generator with the sine table):
+  2,176 LUT, 3,560 FF, 16.5 BRAM tiles (16 RAMB36 + 1 RAMB18), 1 DSP; WNS +1.050 ns (adc_clk
+  100 MHz), +1.418 ns (aclk), WHS +0.100. Baseline HEAD b2a93e5: 2,065 LUT, 3,369 FF, 16
+  RAMB36, 1 DSP, WNS +1.394 / +2.673 (delta +111 LUT / +191 FF / +1 RAMB18 / 0 DSP). The
+  interim CORDIC version was 3,105 LUT / 4,421 FF / 16 RAMB36, WNS +1.026 / +1.649. Worst paths
+  are pre-existing (adc_clk: acq cfg -> decim out_word; aclk: regblock readback), WNS moves
+  are placement variance. report_cdc only Info + 1 expected warning (async trig_in).
+- Integration (fpga/oscope_main, not done here): `ad9215_sine_lut.sv` is picked up by the
+  `rtl/*.sv` glob of `oscope_top_project.tcl` on re-create, but **`rtl/ad9215_sine_lut.mem`
+  must be added to the project too** (glob `rtl/*.mem` into `add_files`), else Vivado can't
+  open it, the ROM is all zero and pattern 10 is DC at the offset (only a synth $readmem warning).
+  An existing `oscope_main_proj` needs both files added. No port / BD change.
   `scripts/ooc_synth.tcl` needs `auto_detect_xpm` or XPM CDC constraints are not applied.
 > [!unverified] `K_50OHM_ON` polarity vs schematic. ADC/AFE I/O timing not constrained yet
 > (fine by margin at 50 MSPS; 100 MSPS needs input delays / phase-shifted clock or IDELAY).

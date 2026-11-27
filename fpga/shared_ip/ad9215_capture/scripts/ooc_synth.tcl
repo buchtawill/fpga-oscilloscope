@@ -14,6 +14,7 @@ read_verilog -sv [list \
     $ip_dir/rtl/ad9215_cdc_hs.sv \
     $ip_dir/rtl/ad9215_adc_if.sv \
     $ip_dir/rtl/ad9215_lowz_det.sv \
+    $ip_dir/rtl/ad9215_sine_lut.sv \
     $ip_dir/rtl/ad9215_test_src.sv \
     $ip_dir/rtl/ad9215_decim.sv \
     $ip_dir/rtl/ad9215_trigger.sv \
@@ -22,6 +23,7 @@ read_verilog -sv [list \
     $ip_dir/rtl/ad9215_ctrl.sv \
     $ip_dir/rtl/ad9215_capture.sv ]
 read_verilog $ip_dir/rtl/ad9215_capture_wrapper.v
+read_mem $ip_dir/rtl/ad9215_sine_lut.mem
 
 set xdc [file join [pwd] ooc_clocks.xdc]
 set fh [open $xdc w]

@@ -10,9 +10,16 @@
 //   5 triangle   | wave in Q15 [-1, +1), out = sat10(offset + amplitude * wave),
 //   6 sine      /  OR = 1 when the result saturates
 //   7 PRBS-15                x^15 + x^14 + 1, 10 new bits per sample, OR = 0
-//   8-15 reserved            = passthrough
-// Adding a pattern: one case arm in `scaled_wave` (DDS-shaped, uses amplitude /
-// offset) or in `raw_word` (direct code), plus a TEST_PAT_* constant.
+//   8 square (duty)    \  waveform generator, same phase accumulator, wave w in Q2.16
+//   9 triangle          | (+1 = 65536), out = sat10(offset + floor(p2p * w / 2^17 + 1/2)),
+//  10 sine (table)     /  OR = 1 when the result saturates. Square: +1 while
+//                         phase[31:16] < duty (0 always low, >= 65536 always high).
+//                         Phase of 8-10 is delayed to line up with the sine table output.
+//   11-15 reserved           = passthrough
+// Adding a pattern: one case arm in `scaled_wave` (legacy, amplitude), `gen_wave`
+// (p2p), or `raw_word` (direct code), plus a TEST_PAT_* constant.
+// Both scaled families share one multiplier: legacy amp * (w15 << 2), new p2p * w16,
+// then the same (prod + 2^16) >>> 17 rounding (bit-exact with the old Q15 path).
 // Note: OR produced here does not fire the low-Z clamp, which counts the raw ADC
 // OR pin before this mux.
 // Latency: 5 adc_clk cycles for every pattern (passthrough included).
@@ -28,6 +35,8 @@ module ad9215_test_src
     input  logic [11:0]        amplitude,      // unsigned, codes
     input  logic signed [11:0] offset,         // codes
     input  logic signed [9:0]  constant_code,
+    input  logic [10:0]        p2p,            // peak-to-peak, codes (patterns 8-10)
+    input  logic [16:0]        duty,           // square high fraction, Q16 (pattern 8)
     // ADC samples
     input  logic signed [9:0]  in_code,
     input  logic               in_ovr,
@@ -82,6 +91,25 @@ module ad9215_test_src
 
     function automatic logic is_scaled(input logic [3:0] pat);
         return pat inside {TEST_PAT_SAWTOOTH, TEST_PAT_SQUARE, TEST_PAT_TRIANGLE, TEST_PAT_SINE};
+    endfunction
+
+    function automatic logic is_gen(input logic [3:0] pat);
+        return pat inside {TEST_PAT_SQUARE_DUTY, TEST_PAT_TRIANGLE_P2P, TEST_PAT_SINE_LUT};
+    endfunction
+
+    // waveform generator: Q2.16 wave from phase[31:15] (aligned with the sine table output)
+    function automatic logic signed [17:0] gen_wave(input logic [3:0] pat,
+                                                    input logic [16:0] ph,
+                                                    input logic [16:0] duty_q16,
+                                                    input logic signed [17:0] sine);
+        logic signed [17:0] q;
+        q = signed'({1'b0, ph[15:0], 1'b0});                               // 0 .. 131070
+        unique case (pat)
+            TEST_PAT_SQUARE_DUTY:  return ({1'b0, ph[16:1]} < duty_q16) ? 18'sd65536 : -18'sd65536;
+            TEST_PAT_TRIANGLE_P2P: return ph[16] ? 18'sd65536 - q : q - 18'sd65536;  // -1 at phase 0
+            TEST_PAT_SINE_LUT:     return sine;
+            default:               return 18'sd0;
+        endcase
     endfunction
 
     // Direct-code patterns: {code, ovr}
@@ -144,32 +172,55 @@ module ad9215_test_src
         in_ovr1  <= in_ovr0;
     end
 
+    // ------------------------------------------------------------ waveform generator
+    // table sine from the s0 phase (free-running), phase[31:15] delayed by the same
+    // SINE_LUT_LATENCY (shift register without reset) for square / triangle.
+    logic signed [17:0] lut_sine;
+    ad9215_sine_lut u_sine_lut (
+        .clk   (clk),
+        .phase (phase),
+        .sine  (lut_sine)
+    );
+
+    logic [16:0] ph_dly [SINE_LUT_LATENCY];
+    always_ff @(posedge clk) begin
+        ph_dly[0] <= phase[31:15];
+        for (int k = 1; k < SINE_LUT_LATENCY; k++) ph_dly[k] <= ph_dly[k-1];
+    end
+
     // ------------------------------------------------------------ s2: pattern select
     logic signed [15:0] sine1;
     assign sine1 = quad1[1] ? -signed'({1'b0, rom_q}) : signed'({1'b0, rom_q});
 
-    logic signed [15:0] wave2;
+    logic signed [17:0] wave2;        // Q2.16 scale (legacy Q15 << 2)
+    logic        [11:0] coef2;        // amplitude (legacy) or p2p
     logic               scaled2;
     logic [10:0]        raw2;
     always_ff @(posedge clk) begin
-        wave2   <= scaled_wave(pattern, ph1, sine1);
-        scaled2 <= is_scaled(pattern);
+        if (is_gen(pattern)) begin
+            wave2 <= gen_wave(pattern, ph_dly[SINE_LUT_LATENCY-1], duty, lut_sine);
+            coef2 <= {1'b0, p2p};
+        end else begin
+            wave2 <= {scaled_wave(pattern, ph1, sine1), 2'b00};
+            coef2 <= amplitude;
+        end
+        scaled2 <= is_scaled(pattern) || is_gen(pattern);
         raw2    <= raw_word(pattern, in_code1, in_ovr1, constant_code, ramp1, prbs1);
     end
 
     // ------------------------------------------------------------ s3: amplitude multiply (DSP48)
-    logic signed [28:0] prod3;
+    logic signed [30:0] prod3;        // 13 x 18 bit
     logic               scaled3;
     logic [10:0]        raw3;
     always_ff @(posedge clk) begin
-        prod3   <= signed'({1'b0, amplitude}) * wave2;
+        prod3   <= signed'({1'b0, coef2}) * wave2;
         scaled3 <= scaled2;
         raw3    <= raw2;
     end
 
     // ------------------------------------------------------------ s4: offset, round, saturate
-    logic signed [14:0] scaled_val;   // |amplitude * wave| <= 4095, + offset +-2048
-    assign scaled_val = 15'((prod3 + 29'sd16384) >>> 15) + 15'(offset);
+    logic signed [14:0] scaled_val;   // |coef * wave| <= 4095, + offset +-2048
+    assign scaled_val = 15'((prod3 + 31'sd65536) >>> 17) + 15'(offset);
 
     always_ff @(posedge clk) begin
         if (rst) begin
