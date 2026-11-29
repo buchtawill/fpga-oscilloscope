@@ -28,7 +28,12 @@ if {[info exists ::env(HW_SERVER)] && $::env(HW_SERVER) ne ""} {
     info_msg connect "Connecting to local hw_server"
     connect
 }
-info_msg connect "JTAG targets:\n[targets]"
+after 1000
+set tlist [targets]
+if {[string trim $tlist] eq ""} {
+    die connect "no JTAG targets: board powered? FT2232H USB enumerated (lsusb 0403:6010)? mini-B fully seated (see agents/pcb/errata.md)?"
+}
+info_msg connect "JTAG targets:\n$tlist"
 
 if {$program_fpga} {
     targets -set -nocase -filter {name =~ "xc7a50t*"}

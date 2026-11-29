@@ -1,7 +1,7 @@
 ---
 title: Vitis flow (oscope_main)
 area: sw
-updated: 2026-11-27
+updated: 2026-11-29 18:57 UTC
 sources: [software/oscope_main/Makefile, software/oscope_main/scripts/, software/oscope_main/apps/]
 ---
 # Vitis flow (`software/oscope_main`)
@@ -32,6 +32,11 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 | `color_bars` | DDR | 8 SMPTE bars, 1080p, framebuffer 0x8100_0000 (3 B/px, stride 5760), VDMA MM2S circular | `C01B` booted/running, `FA11` VDMA failed |
 | `ddr_test` | LMB only (all sections < 0x4000; 0x3A18 used) | data bus walk 1/0, Barr address bus, byte/halfword lanes, full 256 MB addr-in-addr + inverse | `0DD0` running, `0DD3` pass, `FA11` fail |
 
+## Legacy apps
+`software/oscope_*` (outside `oscope_main/`) target the archived `fpga/archive` designs
+(MicroBlaze classic, pre-SDT BSP, legacy IP such as `adc_ctl`); they do not build against the
+current platform. Reference only.
+
 ## Known issues
 - `Xil_DCacheDisable()` / `Xil_ICacheDisable()` are **empty macros** in the MicroBlaze V standalone
   BSP (`xil_cache.h`). Caches stay on. ddr_test relies on the write-through D-cache + invalidate
@@ -40,5 +45,9 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
   `/dev/ttyUSB1` 115200): all 5 tests PASS, 0 errors over 256 MB, about 3 min total. xsdb shows
   MicroBlaze V as `RISC-V` -> `Hart #0`, which appears a moment after programming
   (`run_app.tcl` retries for up to 5 s).
-- > [!unverified] color_bars not run yet: VDMA output and R/G/B lane order (`put_pixel()`
-  > assumes memory bytes B,G,R).
+- **HW-verified 2026-11-29 18:55 UTC:** `color_bars` drives 1080p60 VGA (vid_out locked, 0 starve). It also prints
+  the VDMA MM2S registers once and, every 2 s, the video-output debug GPIO (`axi_gpio_vid` @
+  0x4000_0000) and the AXIS stream monitor (`axi_gpio_mon0/1` @ 0x4001_0000 / 0x4002_0000), each
+  with a one-line verdict. `make run` is run by the user (as of 2026-11-29 18:55 UTC); Claude only builds.
+- Framebuffer format (HW-verified 2026-11-29 18:57 UTC): packed 24 bpp, memory bytes B, G, R (= DRM `RGB888`, ffmpeg
+  `bgr24`); details in [Video pipeline](../rtl/video_pipeline.md) *Framebuffer pixel format*.

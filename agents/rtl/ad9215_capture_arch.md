@@ -1,7 +1,7 @@
 ---
 title: ad9215_capture architecture
 area: rtl
-updated: 2026-11-27
+updated: 2026-11-29
 sources: [fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_capture_pkg.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_test_src.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_sine_lut.sv, fpga/shared_ip/ad9215_capture/scripts/gen_sine_lut.py]
 ---
 # ad9215_capture architecture
@@ -12,7 +12,7 @@ added 2026-11-27.
 
 Front end controller for the [AD9215](../pcb/adc_ad9215.md) and the
 [analog front end](../pcb/analog_front_end.md). Test plan: [verification](ad9215_capture_verif.md).
-Replaces the legacy `adc_capture` ([custom IP](custom_ip.md)).
+Replaces the legacy `adc_capture` ([legacy IP](legacy_ip.md)).
 
 ## Datapath
 Diagram: [`docs/ad9215_capture_datapath.md`](../../docs/ad9215_capture_datapath.md) (Mermaid).
@@ -184,7 +184,10 @@ ad9215_capture_wrapper.v -> ad9215_capture
   interim CORDIC version was 3,105 LUT / 4,421 FF / 16 RAMB36, WNS +1.026 / +1.649. Worst paths
   are pre-existing (adc_clk: acq cfg -> decim out_word; aclk: regblock readback), WNS moves
   are placement variance. report_cdc only Info + 1 expected warning (async trig_in).
-- Integration (fpga/oscope_main, not done here): `ad9215_sine_lut.sv` is picked up by the
+- Integration (fpga/oscope_main): **done 2026-11-27** (`oscope_top_project.tcl` globs `rtl/*.mem`;
+  existing project got both files; full bitstream built, synth log `Synth 8-3876 ... read
+  successfully`, +103 LUT / +0.5 BRAM tile in the routed design, WNS +0.190). Original note:
+  `ad9215_sine_lut.sv` is picked up by the
   `rtl/*.sv` glob of `oscope_top_project.tcl` on re-create, but **`rtl/ad9215_sine_lut.mem`
   must be added to the project too** (glob `rtl/*.mem` into `add_files`), else Vivado can't
   open it, the ROM is all zero and pattern 10 is DC at the offset (only a synth $readmem warning).

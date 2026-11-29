@@ -1,31 +1,36 @@
 ---
-title: System Overview
+title: System overview
 area: overview
-updated: 2026-11-25
-sources: [README.md, docs/images/adc_block_diagram.JPG, board/schematic.pdf]
+updated: 2026-11-29
+sources: [fpga/oscope_main/src/bd/system_bd.tcl, board/eagle/reva_artix.sch, software/oscope_main/]
 ---
 # System overview
 
 Custom single-channel FPGA oscilloscope, board rev A (Eagle, 8 layers, fabbed 2023).
+Current state and next steps: [Status](status.md).
 
-- **FPGA:** Xilinx Artix-7 XC7A50T-1FTG256, MicroBlaze soft CPU, see [MicroBlaze system](rtl/microblaze_system.md)
-- **ADC:** AD9215BRUZ-65, 10-bit, 65 MSPS, see [ADC](pcb/adc_ad9215.md)
-- **Memory:** DDR3, MT41J128M16 (x16, 2 Gb), see [DDR3 layout](pcb/ddr3_layout.md)
+- **FPGA:** Xilinx Artix-7 XC7A50T-1FTG256. Active design `fpga/oscope_main` (Vivado 2024.1),
+  MicroBlaze V (RISC-V) soft CPU, see [MicroBlaze system](rtl/microblaze_system.md)
+- **ADC:** AD9215BRUZ-65, 10-bit, 65 MSPS (run at 50 MSPS), see [ADC](pcb/adc_ad9215.md)
+- **Capture IP:** `ad9215_capture` (trigger, decimation, ring buffer, AFE control, test
+  waveform source), see [architecture](rtl/ad9215_capture_arch.md)
+- **Memory:** DDR3, MT41J128M16 (x16, 256 MB at 0x8000_0000), see [DDR3 layout](pcb/ddr3_layout.md)
 - **Front end:** relay attenuation + op-amp + single-to-diff driver, see [Analog front end](pcb/analog_front_end.md)
-- **Outputs:** VGA-style video (ADV7125 DAC datasheet in sources), 4-digit 7-segment, UART (FT2232H)
+- **Outputs:** VGA via ADV7125 DAC (1080p60), 4-digit 7-segment, UART + JTAG via FT2232H
+  (both parts confirmed in the schematic)
 - **Power:** ADP5052 multi-rail PMIC + LDOs, see [Power](pcb/power.md)
 
-Signal flow: BNC → [front end](pcb/analog_front_end.md) → AD9215 → FPGA
-[capture](rtl/adc_capture.md) → DDR3 → [video](rtl/video_pipeline.md). Full detail in
-[Datapath](rtl/datapath.md).
+Signal flow: BNC → [front end](pcb/analog_front_end.md) → AD9215 → `ad9215_capture` → AXI DMA
+→ DDR3 → MicroBlaze V / VDMA → [video](rtl/video_pipeline.md). Full detail in [Datapath](rtl/datapath.md).
 
 ## Repo map
 | Path | What |
 |---|---|
 | `board/` | Eagle sources, fab outputs, analog sims, pinout |
-| `fpga/` | Vivado projects (scripted), `ip_repo/` |
-| `software/` | MicroBlaze/Vitis apps |
+| `fpga/oscope_main/` | active Vivado design (scripted; `make proj/bitstream`), see [Build flow](rtl/build_flow.md) |
+| `fpga/shared_ip/` | hand-written IP + testbenches, see [Custom IP](rtl/custom_ip.md) |
+| `fpga/archive/` | 2023 bring-up projects + packaged ip_repo, reference only ([legacy IP](rtl/legacy_ip.md)) |
+| `software/oscope_main/` | scripted Vitis workspace + apps, see [Vitis flow](sw/vitis_flow.md) |
+| `software/oscope_*` | legacy apps for the archived designs |
+| `tools/` | `xilinx_env.sh` (tool paths), `vivado_limited.sh` (memory cap), `png_to_rom.py` |
 | `docs/` | lessons learned, photos, power plan |
-
-> [!unverified] Video DAC part (ADV7125) and USB-UART (FT2232H) are inferred from the
-> datasheets folder; confirm against the schematic.

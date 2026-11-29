@@ -1,8 +1,8 @@
 ---
 title: Video Pipeline
 area: rtl
-updated: 2026-11-25
-sources: [fpga/archive/oscope_microblaze_video/src/bd/design_1/design_1.bd, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_periph_test/src/hdl/]
+updated: 2026-11-29 19:03 UTC
+sources: [fpga/oscope_main/src/bd/system_bd.tcl, board/eagle/reva_artix.sch, software/oscope_main/apps/color_bars/src/main.c, fpga/archive/oscope_microblaze_video/src/bd/design_1/design_1.bd, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_periph_test/src/hdl/]
 ---
 # Video pipeline
 
@@ -15,4 +15,114 @@ sources: [fpga/archive/oscope_microblaze_video/src/bd/design_1/design_1.bd, fpga
 
 Part of [Datapath](datapath.md); hosted in [MicroBlaze system](microblaze_system.md).
 
-> [!unverified] 148.5 MHz / 1080p is inferred from the reset block name; check clk_wiz config.
+## oscope_main (2026-11-27)
+- `clk_wiz_vidout` MMCM: 148.5 MHz from MIG `ui_addn_clk_1` (BD config, confirmed).
+- `v_tc_0`: **fixed 1080p, no AXI-Lite** (`VIDEO_MODE 1080p`, generation only); nothing for SW to program.
+- `axi_vdma_0`: MM2S only, no SG, 1 frame store, memory width 64, stream 24 bit (3 B/px),
+  DRE on; `m_axi_mm2s_aclk` = ui_clk, `m_axis_mm2s_aclk` = 148.5 MHz.
+- Pixel bus: `vid_out_color[23:16]` R, `[15:8]` G, `[7:0]` B; memory format in
+  *Framebuffer pixel format* below (HW-verified). Pins: [FPGA pinout](../pcb/fpga_pinout.md).
+- DAC U10 **ADV7125BCPZ170** (170 MHz grade, ok for 148.5) (checked 2026-11-29 17:43 UTC vs datasheet Rev. D
+  + schematic): `~PSAVE` 15k pull-up (R201) = normal operation (active-low power save, internal
+  20 uA pull-up; no FPGA pin needed). `~BLANK` **0R to 3V3** (R202) = never blanks: legal, but
+  pixel data must be black during blanking. `~SYNC` 0R to GND (R203) = no sync-on-green, as the
+  datasheet recommends. COMP 100 nF to VAA, VREF AD1580 1.225 V, RSET 1k||1k + 24.9R = 524.9R
+  → 18.65 mA → 0.70 V into 37.5R (standard VGA). R/G/B to J1 pins 1-3.
+- The DAC has **no HSYNC/VSYNC**: syncs go FPGA P14/P15 → R21/R22 → J1.13/14 directly. DAC
+  control pins cannot cause "no signal".
+- `v_axi4s_vid_out` 4.0 HDL (`/tools/Xilinx/Vivado/2024.1/data/ip/xilinx/v_axi4s_vid_out_v4_0/hdl/
+  v_axi4s_vid_out_v4_0_vl_rfs.v` ~1448) (checked 2026-11-29 17:43 UTC):
+  - `vid_data` only updates on FIFO reads, so during blanking it **holds the last active pixel**
+    of the line (with BLANK tied high, a non-black right edge corrupts the monitor's black
+    level). Fix in RTL: gate `vid_out_color` with `vid_active_video`.
+  - While `!LOCKED || VID_RESET`, **hsync/vsync/data are forced 0**: an unlocked vid_out gives
+    the monitor no sync at all. `locked` / `overflow` / `underflow` are not connected in the BD
+    (as of 2026-11-29 17:43 UTC).
+
+## Framebuffer pixel format (HW-verified 2026-11-29 18:57 UTC: colour bars correct on screen)
+Packed **24 bpp, 3 bytes per pixel, no padding**; line stride = 1920 x 3 = 5760 bytes (VDMA HSIZE =
+STRIDE = 5760); frame = 6,220,800 bytes; `color_bars` framebuffer at 0x8100_0000.
+
+| Byte address | Holds | AXIS `tdata` | `vid_out_color` | DAC |
+|---|---|---|---|---|
+| base + 0 | **Blue** | [7:0] | [7:0] | B0-B7 |
+| base + 1 | **Green** | [15:8] | [15:8] | G0-G7 |
+| base + 2 | **Red** | [23:16] | [23:16] | R0-R7 |
+
+Read as a little-endian 24-bit value, a pixel is `0xRRGGBB` (red in the most significant byte),
+so a C helper is `p[0] = b; p[1] = g; p[2] = r;` (`put_pixel()` in `color_bars`).
+Naming, because "RGB888" is ambiguous:
+- **DRM / Linux fourcc `DRM_FORMAT_RGB888`** ("[23:0] R:G:B little endian"): **matches**.
+- **ffmpeg `bgr24`, V4L2 `V4L2_PIX_FMT_BGR24`, OpenCV default BGR**: byte order B, G, R: **matches**.
+- ffmpeg `rgb24` / V4L2 `RGB24` (byte order R, G, B) does **not** match.
+The VDMA stream is 24 bit (1 pixel per beat, DRE on), so lines need no 4-byte alignment beyond
+the VDMA's own address rules.
+
+## Bring-up status
+
+**RESOLVED (2026-11-29 18:55 UTC, HW-verified, user-confirmed):** 1080p60 VGA output works. `color_bars` log:
+`vid_out locked=1 underflow=0`, hsync/vsync toggling, status 0x000C0186 (FALN_LOCK, no pix/EOL
+errors), stream monitor `1920x1080`, `starve_cycles=0` over 2198+ frames, vid_out FIFO 898..1026
+of 1024+ (full: the stream now outpaces the display, so backpressure ~401k cycles/frame is normal).
+Bar order and colours confirmed on the monitor by the user (2026-11-29 18:57 UTC).
+
+**Root cause:** the 2026-11-26 interconnect split put the VDMA's `m_axi_mm2s_aclk` on ui_clk
+(87.5 MHz). The VDMA MM2S path then moved only 4 B per memory clock (350 MB/s < 389 MB/s for
+1080p60 at 3 B/px), so vid_out underflowed in fine alignment (FALN_EOL_LEADING), never locked,
+and v_axi4s_vid_out forces hsync/vsync low while unlocked: monitor "no signal".
+**Fix:** whole VDMA on the 148.5 MHz pixel clock (`vdma_mm2s_148.tcl` (one-shot BD script, deleted after export; result in `src/bd/system_bd.tcl`, see [BD Tcl editing](bd_tcl_editing.md))).
+
+**Lessons (apply to any future video change):**
+- The VDMA's memory-side clock bounds stream throughput (here 4 B/clk for a 24-bit stream);
+  burst length, AXI width and line buffer do not fix that. Keep `m_axi_mm2s_aclk` >= pixel clock.
+- Put the whole VDMA (lite, mm2s, stream, reset) in one clock domain and let the interconnects
+  cross; moving one VDMA clock made validate choose **sync mode across async clocks**.
+- An unlocked `v_axi4s_vid_out` gives **no sync at all**: "no signal" can be a stream problem.
+- The debug hooks that found it stay in the design: `axi_gpio_vid` (vid_out locked/under/overflow,
+  sticky sync-FSM states, clk/reset, FIFO level) and `axis_stream_mon` (`axi_gpio_mon0/1`: frame
+  shape, starve, backpressure); `color_bars` prints both every 2 s.
+
+History of the investigation (kept for reference):
+- 2026-11-27 `color_bars` (SW: [Vitis flow](../sw/vitis_flow.md)): VDMA MM2S runs, SR = 0x00011000
+  (not halted, no error bits, frame IOC set), but the monitor reports **no signal**. Under
+  investigation with a scope. Probe plan, 1080p60: HSYNC J1.13 / P14 67.5 kHz, ~0.30 us positive
+  pulse; VSYNC J1.14 / P15 60 Hz, ~74 us positive; VGA_CLK N9 148.5 MHz; RGB J1.1-3 0-0.7 V.
+  No sync at P14/P15 and no VGA_CLK points at clk_wiz_vidout lock / rst_clk_wiz_0_148M; sync at
+  the FPGA but not J1 points at R21/R22 / connector; all fine points at the monitor (VGA input,
+  1080p60 support on analog).
+- Scope (user, as of 2026-11-29 18:10 UTC): **no hsync or vsync at all**.
+- Debug build (2026-11-29 18:10 UTC, bitstream 18:07 UTC): vid_out FIFO 1024 (`C_ADDR_WIDTH` 10), `axi_gpio_vid` @
+  0x4000_0000 inputs only: CH1 = vid_out `status[31:0]` (sticky sync-FSM states, [8] fine-align
+  lock, [13]/[14] FIFO pix/EOL error, [25:16] vtg lag); CH2 = [0] locked [1] overflow [2] underflow
+  [3] clk_wiz_vidout locked [4] VTC/vid_out resetn [5] vtg_ce [6] hsync [7] vsync [8] sof_state
+  [9] active_video [20:10] fifo_read_level. False paths on the GPIO inputs in `timing.xdc`.
+  `vid_blank_gate` (`fpga/shared_ip/video_util`) gates `vid_out_color` with `vid_active_video`.
+  BD change script: `add_video_debug.tcl` (one-shot BD script, deleted after export; result in `src/bd/system_bd.tcl`, see [BD Tcl editing](bd_tcl_editing.md)).
+- **Debug run result (as of 2026-11-29 18:15 UTC):** clk_wiz_vidout locked=1, VTC resetn=1, vtg_ce toggling,
+  but vid_out `locked=0`, `underflow` toggling, FIFO level only 0..~220 of 1024; status
+  0x000C008F = reached idle, coarse align, fine-align active and **FALN_EOL_LEADING** (VTG reaches
+  end of line before the stream's EOL arrives), never FALN_LOCK. Per the HDL FSM it lags the VTG
+  until vtg_lag hits max, then restarts from idle. **Cause: VDMA MM2S too slow for 1080p60**
+  (needs 373 MB/s avg, 445 MB/s during active lines). VDMA had max burst 8 x 64 bit = 64 B
+  bursts behind SmartConnect + MIG (DDR3 700 MT/s x16 = 1.4 GB/s peak), line buffer 512.
+- Fix applied (2026-11-29 18:15 UTC, `vdma_bandwidth.tcl`, deleted after export): VDMA `c_mm2s_max_burst_length`
+  8 → 256, `c_m_axi_mm2s_data_width` 64 → 128 (MIG native), `c_mm2s_linebuffer_depth` 512 → 2048.
+  Not yet verified on hardware. Fallback if still short: 720p60 (74.25 MHz, 166 MB/s).
+- **Stream monitor run (as of 2026-11-29 18:46 UTC):** VDMA regs correct (VSIZE 1080, HSIZE/STRIDE 5760, circular);
+  stream shape perfect (1920 beats x 1080 lines, SOF ok, no backpressure) but **564,613 starve
+  cycles/frame = 523/line**: the VDMA needs 2443 pixel clocks per line vs 2200. That is exactly
+  **4 bytes per m_axi_mm2s_aclk (87.5 MHz) cycle** = 350 MB/s, below the 389 MB/s needed. Burst /
+  width / line-buffer changes had no effect, so the limit is the VDMA's internal MM2S path on
+  its memory clock (32 bit for a 24-bit stream). > [!unverified] internal width inferred from the
+  numbers, not from VDMA docs/source.
+- **Regression source:** the 2026-11-26 interconnect split moved `m_axi_mm2s_aclk` to ui_clk.
+- **Fix (2026-11-29 18:46 UTC, `vdma_mm2s_148.tcl`, deleted after export):** whole VDMA on the 148.5 MHz pixel clock
+  (`s_axi_lite_aclk`, `m_axi_mm2s_aclk`, `m_axis_mm2s_aclk`, `axi_resetn` from rst_clk_wiz_0_148M):
+  594 MB/s internal. `axi_smc_mem` NUM_CLKS 2 (S02 on aclk1 = 148.5), `axi_periph` M02 crosses
+  AXI-Lite. Moving only `m_axi_mm2s_aclk` made validate pick VDMA sync mode with the lite port on
+  ui_clk (unsafe), hence the whole VDMA. INTC auto-sets C_ASYNC_INTR bit 0 for the VDMA irq.
+  Not yet verified on hardware. Expect starve ~0, vid_out locked.
+- Earlier hypothesis (superseded by the debug run; as of 2026-11-29 17:43 UTC): vid_out not locking, so syncs held low. First probe: HSYNC
+  at P14 (flat low → unlocked/reset; 67.5 kHz → look downstream).
+> [!unverified] Frame IOC suggests v_axi4s_vid_out consumes the stream, but does not prove lock
+> (it drains input while aligning).

@@ -1,25 +1,35 @@
 ---
 title: MicroBlaze System
 area: rtl
-updated: 2026-11-27
-sources: [fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_mblaze_adcstream/src/bd/design_1/design_1.bd]
+updated: 2026-11-29 19:03 UTC
+sources: [fpga/oscope_main/src/bd/system_bd.tcl, fpga/oscope_main/oscope_main_proj/oscope_main_proj.runs/impl_1/, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd]
 ---
 # MicroBlaze system (`design_1`)
 
-Common BD cells (2023.1 versions):
-| Cell | IP |
-|---|---|
-| `microblaze_0` | microblaze 11.0 + local LMB BRAM |
-| `mdm_1` | debug module 3.2 |
-| `mig_7series_0` | MIG 4.2, see [DDR3](../pcb/ddr3_layout.md) |
-| `axi_smc` | SmartConnect 1.0 |
-| `axi_uartlite_0` | UART |
-| `axi_seven_seg_v1_0_0` | **module reference** (HDL in `src/hdl/`), see [custom IP](custom_ip.md) |
-| `rst_mig_7series_0_87M` | reset synced to MIG UI clock |
+`fpga/oscope_main`, Vivado 2024.1, source of truth `src/bd/system_bd.tcl` (exported 2026-11-27).
+All AXI runs on MIG `ui_clk` (87.504375 MHz) except the VDMA (148.5 MHz pixel clock, as of 2026-11-29 18:46 UTC).
 
-Video projects add the [video pipeline](video_pipeline.md); `adcstream` adds an ILA.
-Software for each lives in `software/` (rebuild platforms from new `.xsa`).
-Build: [build flow](build_flow.md).
+| Cell | IP | Address / notes |
+|---|---|---|
+| `microblaze_0` | MicroBlaze V (`microblaze_riscv` 1.0), FPU, 8 KB D$ (write-through) / 4 KB I$ | one external interrupt input (see below) |
+| `microblaze_0_local_memory` | LMB BRAM 16 KB | 0x0000_0000 (I + D) |
+| `mdm_1` | `mdm_riscv` 1.0 | xsdb target `RISC-V` → `Hart #0` |
+| `mig_7series_0` | MIG 7-series, see [DDR3](../pcb/ddr3_layout.md) | 0x8000_0000, 256 MB |
+| `axi_smc_mem` | SmartConnect, S00 DC, S01 IC, S02 VDMA MM2S (148.5 MHz, aclk1), S03 DMA S2MM → MIG; NUM_CLKS 2 (2026-11-29 18:46 UTC) | |
+| `axi_periph` | AXI Interconnect 2.1 (min area), M_AXI_DP → M00..M05 | |
+| `axi_uartlite_0` | UART Lite 115200 | 0x4060_0000 |
+| `axi_seven_seg_v1_0_0` | module ref `seven_seg`, see [custom IP](custom_ip.md) | 0x0000_4000 |
+| `axi_intc_0` | AXI INTC 4.1, fed by `irq_concat` (In0 VDMA, In1 DMA S2MM, In2 ad9215, In3 UART) | 0x4120_0000 |
+| `axi_vdma_0` | VDMA 6.3, MM2S only, all clocks 148.5 MHz, burst 256, 128-bit, line buffer 2048 (2026-11-29 18:46 UTC); see [video pipeline](video_pipeline.md) | 0x44A0_0000 |
+| `ad9215_capture_0` | module ref `ad9215_capture_wrapper`, see [architecture](ad9215_capture_arch.md) | 0x44A1_0000 (4 KB) |
+| `axi_dma_adc` | AXI DMA 7.1, S2MM simple mode, 16-bit stream | 0x41E0_0000 |
+| `clk_wiz_vidout` / `clk_wiz_adc` | MMCMs from `ui_addn_clk_1` (100 MHz): 148.5 MHz / 50 MHz | |
+| `v_tc_0`, `v_axi4s_vid_out_0` | fixed 1080p timing + video out | |
+| `rst_mig_7series_0_87M`, `rst_clk_wiz_0_148M` | resets for ui_clk / pixel clock | |
+| `trig_in_zero`, `xlconstant_0` | ties (no trigger pin; video clock enables) | |
+
+Software: [Vitis flow](../sw/vitis_flow.md). Build: [build flow](build_flow.md).
+2023 archived projects used MicroBlaze classic 11.0 + one SmartConnect ([legacy IP](legacy_ip.md)).
 
 ## Resource budget (routed oscope_main, 2026-11-26, before any ADC/DMA IP)
 From `report_utilization -hierarchical` on `impl_1/design_1_wrapper_routed.dcp`:
@@ -43,7 +53,7 @@ replaced by:
 - `axi_smc_mem`: SmartConnect, S = DC, IC, VDMA MM2S; M = MIG; ui_clk only.
 - `axi_periph`: AXI Interconnect 2.1, STRATEGY=1 (min area), M_AXI_DP to uart, seven_seg,
   VDMA S_AXI_LITE, intc. All AXI-Lite on one clock, so it reduces to a SASD crossbar: 123 LUTs.
-- VDMA `m_axi_mm2s_aclk` moved to ui_clk; `m_axis_mm2s_aclk` stays 148.5 MHz. Validate sets
+- (**Reverted 2026-11-29 18:46 UTC**: this starved 1080p60, see [video pipeline](video_pipeline.md); the whole VDMA is now on 148.5 MHz.) VDMA `m_axi_mm2s_aclk` moved to ui_clk; `m_axis_mm2s_aclk` stays 148.5 MHz. Validate sets
   VDMA async mode itself (`c_prmry_is_aclk_async` is read-only). The old BD ran VDMA in sync
   mode across async clocks (likely unsafe).
 - Addresses unchanged. Instruction-side peripheral segments removed (IC has no path to them).
@@ -59,7 +69,7 @@ reset logic, IP-constrained false path.
 > [!unverified] CDC-13 judged benign, not waived yet.
 
 ## ADC capture integration (2026-11-27, exported to `src/bd/system_bd.tcl`)
-Added by `fpga/oscope_main/add_ad9215_capture.tcl`. See [ad9215_capture architecture](ad9215_capture_arch.md).
+Added by `add_ad9215_capture.tcl` (one-shot BD script, deleted after export; result in `src/bd/system_bd.tcl`, see [BD Tcl editing](bd_tcl_editing.md)). See [ad9215_capture architecture](ad9215_capture_arch.md).
 | Cell | Config | Address |
 |---|---|---|
 | `ad9215_capture_0` | module ref `ad9215_capture_wrapper` (DEPTH_LOG2 15), aclk = ui_clk, adc_clk 50 MHz | 0x44A1_0000 (4 KB) |
@@ -73,6 +83,8 @@ MicroBlaze V has one external interrupt input (`Interrupt`; `Interrupt_Address`/
 FAST mode, `C_USE_INTERRUPT=2`), so several sources need `axi_intc`. Currently NORMAL (1).
 
 Routed (2026-11-27): WNS +0.193 ns, WHS +0.025 ns, 19,480 LUT (60%), 20,798 FF, 28.5 RAMB36, 7 DSP.
+Routed (2026-11-29 18:55 UTC, + waveform gen, video debug GPIO, stream monitor, VDMA on 148.5 MHz): WNS +0.180 ns,
+20,386 LUT (62.5%), 38.5 BRAM tiles.
 > [!unverified] `report_cdc` not reviewed for the new adc_clk crossings in the full design.
 
 ## AXI DMA S2MM buffering (from Vivado 2024.1 `axi_dma_v7_1` / `axi_datamover_v5_1` source)

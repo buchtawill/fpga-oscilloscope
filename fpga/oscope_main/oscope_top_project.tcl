@@ -213,7 +213,7 @@ if {[string equal [get_filesets -quiet sources_1] ""]} {
 # Shared RTL first: block-design module references (axi_seven_seg_v1_0, ...) need it.
 set shared [file normalize $origin_dir/../shared_ip]
 set rtl {}
-foreach ip {common seven_seg adc_capture afe_ctl} {
+foreach ip {common seven_seg video_util adc_capture afe_ctl} {
   set rtl [concat $rtl [glob -nocomplain $shared/$ip/rtl/*.v $shared/$ip/rtl/*.sv]]
 }
 # ad9215_capture: RTL + PeakRDL regblock (rdl/out is a build product; the Makefile runs `make regs` first)

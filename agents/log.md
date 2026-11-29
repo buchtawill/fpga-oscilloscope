@@ -269,3 +269,17 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
   OOC read_mem, Makefile copies .mem to xsim run dirs; TB table model from $sin + analytic error bound
 - Findings: regress 25/25 PASS; OOC 2,176 LUT / 3,560 FF / +1 RAMB18 (CORDIC: 3,105 / 4,421),
   WNS +1.050 / +1.418. oscope_main project must add rtl/*.mem (not done: out of scope).
+
+## [2026-11-29 17:35 UTC] setup | RULES: status.md rule, date+time stamps, Linux build machine
+- Request: user asked for a rule to keep status.md current and for all knowledge to be time-stamped
+- Why: let future agents see project state at a glance and judge which claims may be stale
+- Did: RULES.md workflow step 5 (status.md), new "Dating knowledge" section (YYYY-MM-DD HH:MM UTC,
+  page + claim stamps, staleness check vs git), log heading format with time, repo rules refreshed
+  (Linux, system_bd.tcl, xilinx_env/vivado_limited, software/oscope_main); status.md stamped
+
+## [2026-11-29 18:55 UTC] build | VGA no-signal root-caused and fixed (VDMA memory clock)
+- Why: 1080p60 VGA showed no signal; vid_out never locked, no hsync/vsync
+- Did: debug GPIO on vid_out + AXIS stream monitor (shared_ip/video_util) + color_bars prints;
+  vid_out FIFO 1024, blank gate, VDMA burst 256/128-bit/linebuf 2048; final fix: whole VDMA on 148.5 MHz
+- Findings: VDMA MM2S moved 4 B per memory clock (523 starve cycles/line at 87.5 MHz); the 11-26
+  interconnect split caused it. HW-verified: locked, 0 starve. Details in rtl/video_pipeline.md.

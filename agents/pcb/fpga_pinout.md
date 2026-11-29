@@ -1,7 +1,7 @@
 ---
 title: FPGA Pinout & Banks
 area: pcb
-updated: 2026-11-25
+updated: 2026-11-29
 sources: [fpga/oscope_main/src/constraints/oscope_main.xdc, board/pinout/, board/scripts/]
 ---
 # FPGA pinout (XC7A50T-FTG256)
@@ -26,8 +26,13 @@ Different projects have different `main.xdc` (7 variants); periph_test adds VGA 
 DDR3 is on bank 15 (see [DDR3](ddr3_layout.md)); banks 14/34/35 are LVCMOS33.
 
 Unified constraints: `fpga/oscope_main/src/constraints/oscope_main.xdc` (video, 7-seg, UART,
-ADC `A3,A2,B1,B2,C1,C2,D1,E2,E1,F2` + OR `B5`, relays `C6,A5,A7,C7,B6,B7`).
-> [!unverified] ADC sample-clock pin unknown; not in any archived XDC.
+ADC `A3,A2,B1,B2,C1,C2,D1,E2,E1,F2` + OR `B5`, sample clock `adc_clk_out` B4, `adc_pdwn` A4,
+relays `C6,A5,A7,C7,B6,B7`). Bank-35 ADC/AFE ports get a per-port IOSTANDARD after their
+PACKAGE_PINs (the `get_iobanks` lines run before any port is placed: DRC NSTD-1).
+
+VGA (bank 14, checked vs schematic 2026-11-27): `vid_out_hsync` P14 (HSYNC, R21 -> J1.13),
+`vid_out_vsync` P15 (VSYNC, R22 -> J1.14), `vga_clk` N9 (VGA_CLK, R1 -> ADV7125 CLOCK),
+`vid_out_color[23:16]` = R7..R0 (T14 = R7), `[15:8]` = G, `[7:0]` = B (N11 = B0).
 
 ## Known issues
 - BTN0/BTN1 physically swapped, too close together ([errata](errata.md)).

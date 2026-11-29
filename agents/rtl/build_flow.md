@@ -1,7 +1,7 @@
 ---
 title: Build Flow
 area: rtl
-updated: 2026-11-27
+updated: 2026-11-29 19:03 UTC
 sources: [fpga/oscope_main/, fpga/shared_ip/, fpga/archive/]
 ---
 # Build flow
@@ -20,6 +20,14 @@ fpga/
 
 - `make proj|build|bitstream|gui|bdtcl` (Linux) / `build.bat ...` (Windows, Vivado
   2024.1 at `C:\Xilinx\Vivado\2024.1`, override `VIVADO_DIR`). Build from a local drive.
+- Tooling (2026-11-27), see the repo README:
+  - `tools/xilinx_env.sh`: the only place with Xilinx install paths (`XILINX_ROOT`, `XILINX_VERSION`,
+    per-machine, env-overridable). Every Makefile/script sources it; `boot_env.sh` is interactive only.
+  - `tools/vivado_limited.sh`: every Makefile Vivado run goes through a `systemd-run --user --scope`
+    memory cap (MemoryHigh 26G soft, MemoryMax 27G hard, no swap; per-machine, `VIVADO_MEM_HIGH/MAX`).
+    Bypass: `make VIVADO=vivado`.
+  - Vivado logs: `logs/<target>.log` (batch runs `-nojournal`; `gui` keeps `logs/gui.{log,jou}`).
+  - `make proj` first runs `make -C ../shared_ip/ad9215_capture regs` (rdl/out is a build product).
 - `oscope_top_project.tcl` adds shared RTL (module refs), XDCs, then sources
   `src/bd/system_bd.tcl`, which creates `design_1` **inside** `oscope_main_proj/`.
   Nothing in the build writes back to `src/`.
@@ -59,6 +67,14 @@ fpga/
   when that line runs; put per-port IOSTANDARD after PACKAGE_PIN (else DRC NSTD-1 at bitgen).
 - 2026-11-27: on the Linux machine (Vivado 2024.1, under tools/vivado_limited.sh) open_bd_design,
   BD edits, and a full bitstream build ran with no IPCACHE / "couldn't read file" crash.
+- Editing the BD headless from Tcl: worked example + patterns in [BD Tcl editing](bd_tcl_editing.md).
+- BD pitfalls learned 2026-11-29 18:55 UTC:
+  - Tapping an AXIS connection with `connect_bd_net` on its sub-pins (tvalid, ...) **detaches those
+    pins from the interface net** (saved BD had an undriven vid_out tvalid). For a passive tap use a
+    module ref with `X_INTERFACE_MODE "monitor"` and `connect_bd_intf_net <mon> <source intf pin>`.
+  - Moving one clock of a multi-clock IP (VDMA) can make validate pick a **sync mode across async
+    clocks** (`c_prmry_is_aclk_async` 0). Check it after any clock edit.
+  - Debug-only GPIO inputs from another clock domain need false paths (see `timing.xdc`).
 - Synth/impl Critical Warning Common 17-55 from `oscope_main.xdc` lines 47-72 (IOSTANDARD on
   empty banks 0/34/35 and `gain_ctl` pins). Pre-existing, unrelated to the BD.
 
