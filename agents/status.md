@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-11-29 18:57 UTC
+updated: 2026-11-29 19:28 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -27,7 +27,13 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
 - AXI DMA S2MM record path, ADC clock (B4) / PDWN (A4), AFE relay outputs: in the BD, no SW yet
   (as of 2026-11-29 17:34 UTC).
 - The board ran the 2026-11-29 18:51 UTC bitstream (VDMA on 148.5 MHz + debug hooks + waveform
-  generator) for the VGA fix; the waveform generator itself is still untested on hardware.
+  generator; superseded by the cleanup build above) for the VGA fix; the waveform generator itself is still untested on hardware.
+
+- **Hardware cleanup build (2026-11-29 19:28 UTC), pending hardware validation by the user:** VDMA reverted to burst 8 /
+  64-bit / line buffer 512 (all clocks 148.5 MHz), stream monitor + `axi_gpio_mon0/1` removed, vid_out
+  status GPIO (`axi_gpio_vid`), FIFO 1024 and blank gate kept. Routed WNS +0.549 ns, WHS +0.010 ns, 19,907 LUT,
+  30 BRAM tiles. `color_bars` rebuilt (no stream-monitor reads). First step: `make run APP=color_bars`,
+  expect vid_out locked=1 and picture OK.
 
 ## Open issues
 - `report_cdc` not reviewed for the adc_clk crossings in the full design (as of 2026-11-29 17:34 UTC).

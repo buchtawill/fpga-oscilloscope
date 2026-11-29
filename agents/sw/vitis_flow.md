@@ -47,7 +47,7 @@ current platform. Reference only.
   (`run_app.tcl` retries for up to 5 s).
 - **HW-verified 2026-11-29 18:55 UTC:** `color_bars` drives 1080p60 VGA (vid_out locked, 0 starve). It also prints
   the VDMA MM2S registers once and, every 2 s, the video-output debug GPIO (`axi_gpio_vid` @
-  0x4000_0000) and the AXIS stream monitor (`axi_gpio_mon0/1` @ 0x4001_0000 / 0x4002_0000), each
-  with a one-line verdict. `make run` is run by the user (as of 2026-11-29 18:55 UTC); Claude only builds.
+  0x4000_0000) with a one-line verdict. The AXIS stream monitor readout was removed from the app and
+  BD (2026-11-29 19:22 UTC). `make run` is run by the user (as of 2026-11-29 18:55 UTC); Claude only builds.
 - Framebuffer format (HW-verified 2026-11-29 18:57 UTC): packed 24 bpp, memory bytes B, G, R (= DRM `RGB888`, ffmpeg
   `bgr24`); details in [Video pipeline](../rtl/video_pipeline.md) *Framebuffer pixel format*.

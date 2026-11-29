@@ -1,7 +1,7 @@
 ---
 title: Video Pipeline
 area: rtl
-updated: 2026-11-29 19:03 UTC
+updated: 2026-11-29 19:22 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, board/eagle/reva_artix.sch, software/oscope_main/apps/color_bars/src/main.c, fpga/archive/oscope_microblaze_video/src/bd/design_1/design_1.bd, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_periph_test/src/hdl/]
 ---
 # Video pipeline
@@ -78,9 +78,14 @@ and v_axi4s_vid_out forces hsync/vsync low while unlocked: monitor "no signal".
 - Put the whole VDMA (lite, mm2s, stream, reset) in one clock domain and let the interconnects
   cross; moving one VDMA clock made validate choose **sync mode across async clocks**.
 - An unlocked `v_axi4s_vid_out` gives **no sync at all**: "no signal" can be a stream problem.
-- The debug hooks that found it stay in the design: `axi_gpio_vid` (vid_out locked/under/overflow,
-  sticky sync-FSM states, clk/reset, FIFO level) and `axis_stream_mon` (`axi_gpio_mon0/1`: frame
-  shape, starve, backpressure); `color_bars` prints both every 2 s.
+- Cleanup (2026-11-29 19:22 UTC): the vid_out status register (`axi_gpio_vid` + `vid_dbg_concat`, printed by `color_bars`
+  every 2 s), the vid_out FIFO depth 1024 and `vid_blank_gate` stay. The VDMA bandwidth settings were
+  **reverted** to burst 8 / 64-bit / line buffer 512 (they never fixed anything; ~8.5 BRAM tiles); the
+  148.5 MHz VDMA clocking stays. The `axis_stream_mon` + `axi_gpio_mon0/1` were **removed from the BD**
+  (RTL kept in `fpga/shared_ip/video_util/rtl/axis_stream_mon.v`, see [custom IP](custom_ip.md)); they
+  were the tool that proved the starvation. If starvation returns with the 64-bit/burst-8 VDMA, first
+  re-raise burst length / width (not the clock); re-adding the monitor: see [BD Tcl editing](bd_tcl_editing.md).
+  Hardware validation of the cleaned design: **pending (user)**.
 
 History of the investigation (kept for reference):
 - 2026-11-27 `color_bars` (SW: [Vitis flow](../sw/vitis_flow.md)): VDMA MM2S runs, SR = 0x00011000

@@ -283,3 +283,7 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
   vid_out FIFO 1024, blank gate, VDMA burst 256/128-bit/linebuf 2048; final fix: whole VDMA on 148.5 MHz
 - Findings: VDMA MM2S moved 4 B per memory clock (523 starve cycles/line at 87.5 MHz); the 11-26
   interconnect split caused it. HW-verified: locked, 0 starve. Details in rtl/video_pipeline.md.
+## [2026-11-29 19:28 UTC] build | BD cleanup after VGA fix: VDMA reverted, stream monitor removed
+- Request: remove debug leftovers, restore VDMA to burst 8 / 64-bit / line buffer 512 (keep 148.5 MHz clocks), keep only the vid_out status GPIO.
+- Why: bandwidth settings were not the fix and cost ~8.5 BRAM tiles; the monitor served its purpose.
+- Did: BD edit via Tcl (monitor + 2 GPIOs deleted, axi_periph NUM_MI 7, no ILAs/other debug cells found), timing.xdc false paths for mon GPIOs removed, color_bars stream_mon code removed, bitstream + bdtcl + Vitis rebuilt. Routed WNS +0.549, WHS +0.010, 19,907 LUT, 30 BRAM tiles. Not on hardware yet.

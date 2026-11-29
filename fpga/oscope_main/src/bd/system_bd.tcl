@@ -46,7 +46,7 @@ if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
 
 # The design that will be created by this Tcl script contains the following 
 # module references:
-# axi_seven_seg_v1_0, ad9215_capture_wrapper, vid_blank_gate, axis_stream_mon
+# axi_seven_seg_v1_0, ad9215_capture_wrapper, vid_blank_gate
 
 # Please add the sources of those modules before sourcing this Tcl script.
 
@@ -182,7 +182,6 @@ if { $bCheckModules == 1 } {
 axi_seven_seg_v1_0\
 ad9215_capture_wrapper\
 vid_blank_gate\
-axis_stream_mon\
 "
 
    set list_mods_missing ""
@@ -595,10 +594,10 @@ proc create_root_design { parentCell } {
   set_property -dict [list \
     CONFIG.c_include_mm2s_dre {1} \
     CONFIG.c_include_s2mm {0} \
-    CONFIG.c_m_axi_mm2s_data_width {128} \
+    CONFIG.c_m_axi_mm2s_data_width {64} \
     CONFIG.c_m_axis_mm2s_tdata_width {24} \
-    CONFIG.c_mm2s_linebuffer_depth {2048} \
-    CONFIG.c_mm2s_max_burst_length {256} \
+    CONFIG.c_mm2s_linebuffer_depth {512} \
+    CONFIG.c_mm2s_max_burst_length {8} \
     CONFIG.c_num_fstores {1} \
   ] $axi_vdma_0
 
@@ -820,7 +819,7 @@ proc create_root_design { parentCell } {
   # Create instance: axi_periph, and set properties
   set axi_periph [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interconnect:2.1 axi_periph ]
   set_property -dict [list \
-    CONFIG.NUM_MI {9} \
+    CONFIG.NUM_MI {7} \
     CONFIG.NUM_SI {1} \
     CONFIG.STRATEGY {1} \
   ] $axi_periph
@@ -904,41 +903,6 @@ proc create_root_design { parentCell } {
      return 1
    }
   
-  # Create instance: axis_stream_mon_0, and set properties
-  set block_name axis_stream_mon
-  set block_cell_name axis_stream_mon_0
-  if { [catch {set axis_stream_mon_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $axis_stream_mon_0 eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-  
-  # Create instance: axi_gpio_mon0, and set properties
-  set axi_gpio_mon0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 axi_gpio_mon0 ]
-  set_property -dict [list \
-    CONFIG.C_ALL_INPUTS {1} \
-    CONFIG.C_ALL_INPUTS_2 {1} \
-    CONFIG.C_GPIO2_WIDTH {32} \
-    CONFIG.C_GPIO_WIDTH {32} \
-    CONFIG.C_INTERRUPT_PRESENT {0} \
-    CONFIG.C_IS_DUAL {1} \
-  ] $axi_gpio_mon0
-
-
-  # Create instance: axi_gpio_mon1, and set properties
-  set axi_gpio_mon1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 axi_gpio_mon1 ]
-  set_property -dict [list \
-    CONFIG.C_ALL_INPUTS {1} \
-    CONFIG.C_ALL_INPUTS_2 {1} \
-    CONFIG.C_GPIO2_WIDTH {32} \
-    CONFIG.C_GPIO_WIDTH {32} \
-    CONFIG.C_INTERRUPT_PRESENT {0} \
-    CONFIG.C_IS_DUAL {1} \
-  ] $axi_gpio_mon1
-
-
   # Create interface connections
   connect_bd_intf_net -intf_net ad9215_capture_0_m_axis [get_bd_intf_pins ad9215_capture_0/m_axis] [get_bd_intf_pins axi_dma_adc/S_AXIS_S2MM]
   connect_bd_intf_net -intf_net axi_dma_adc_M_AXI_S2MM [get_bd_intf_pins axi_dma_adc/M_AXI_S2MM] [get_bd_intf_pins axi_smc_mem/S03_AXI]
@@ -950,12 +914,9 @@ proc create_root_design { parentCell } {
   connect_bd_intf_net -intf_net axi_periph_M04_AXI [get_bd_intf_pins axi_periph/M04_AXI] [get_bd_intf_pins axi_dma_adc/S_AXI_LITE]
   connect_bd_intf_net -intf_net axi_periph_M05_AXI [get_bd_intf_pins axi_periph/M05_AXI] [get_bd_intf_pins ad9215_capture_0/s_axil]
   connect_bd_intf_net -intf_net axi_periph_M06_AXI [get_bd_intf_pins axi_periph/M06_AXI] [get_bd_intf_pins axi_gpio_vid/S_AXI]
-  connect_bd_intf_net -intf_net axi_periph_M07_AXI [get_bd_intf_pins axi_periph/M07_AXI] [get_bd_intf_pins axi_gpio_mon0/S_AXI]
-  connect_bd_intf_net -intf_net axi_periph_M08_AXI [get_bd_intf_pins axi_periph/M08_AXI] [get_bd_intf_pins axi_gpio_mon1/S_AXI]
   connect_bd_intf_net -intf_net axi_smc_mem_M00_AXI [get_bd_intf_pins axi_smc_mem/M00_AXI] [get_bd_intf_pins mig_7series_0/S_AXI]
   connect_bd_intf_net -intf_net axi_uartlite_0_UART [get_bd_intf_ports uart] [get_bd_intf_pins axi_uartlite_0/UART]
   connect_bd_intf_net -intf_net axi_vdma_0_M_AXIS_MM2S [get_bd_intf_pins axi_vdma_0/M_AXIS_MM2S] [get_bd_intf_pins v_axi4s_vid_out_0/video_in]
-connect_bd_intf_net -intf_net [get_bd_intf_nets axi_vdma_0_M_AXIS_MM2S] [get_bd_intf_pins axi_vdma_0/M_AXIS_MM2S] [get_bd_intf_pins axis_stream_mon_0/mon]
   connect_bd_intf_net -intf_net axi_vdma_0_M_AXI_MM2S [get_bd_intf_pins axi_vdma_0/M_AXI_MM2S] [get_bd_intf_pins axi_smc_mem/S02_AXI]
   connect_bd_intf_net -intf_net microblaze_0_M_AXI_DC [get_bd_intf_pins microblaze_0/M_AXI_DC] [get_bd_intf_pins axi_smc_mem/S00_AXI]
   connect_bd_intf_net -intf_net microblaze_0_M_AXI_DP [get_bd_intf_pins microblaze_0/M_AXI_DP] [get_bd_intf_pins axi_periph/S00_AXI]
@@ -981,26 +942,22 @@ connect_bd_intf_net -intf_net [get_bd_intf_nets axi_vdma_0_M_AXIS_MM2S] [get_bd_
   connect_bd_net -net axi_seven_seg_v1_0_0_seg [get_bd_pins axi_seven_seg_v1_0_0/seg] [get_bd_ports seg]
   connect_bd_net -net axi_uartlite_0_interrupt [get_bd_pins axi_uartlite_0/interrupt] [get_bd_pins irq_concat/In3]
   connect_bd_net -net axi_vdma_0_mm2s_introut [get_bd_pins axi_vdma_0/mm2s_introut] [get_bd_pins irq_concat/In0]
-  connect_bd_net -net axis_stream_mon_0_mon0_ch1 [get_bd_pins axis_stream_mon_0/mon0_ch1] [get_bd_pins axi_gpio_mon0/gpio_io_i]
-  connect_bd_net -net axis_stream_mon_0_mon0_ch2 [get_bd_pins axis_stream_mon_0/mon0_ch2] [get_bd_pins axi_gpio_mon0/gpio2_io_i]
-  connect_bd_net -net axis_stream_mon_0_mon1_ch1 [get_bd_pins axis_stream_mon_0/mon1_ch1] [get_bd_pins axi_gpio_mon1/gpio_io_i]
-  connect_bd_net -net axis_stream_mon_0_mon1_ch2 [get_bd_pins axis_stream_mon_0/mon1_ch2] [get_bd_pins axi_gpio_mon1/gpio2_io_i]
   connect_bd_net -net clk100_1 [get_bd_ports clk100] [get_bd_pins mig_7series_0/sys_clk_i]
-  connect_bd_net -net clk_wiz_0_clk_out148_5 [get_bd_pins clk_wiz_vidout/clk_out148_5] [get_bd_pins v_tc_0/clk] [get_bd_pins v_axi4s_vid_out_0/aclk] [get_bd_pins rst_clk_wiz_0_148M/slowest_sync_clk] [get_bd_ports vga_clk] [get_bd_pins axi_vdma_0/m_axis_mm2s_aclk] [get_bd_pins axis_stream_mon_0/clk] [get_bd_pins axi_vdma_0/m_axi_mm2s_aclk] [get_bd_pins axi_smc_mem/aclk1] [get_bd_pins axi_vdma_0/s_axi_lite_aclk] [get_bd_pins axi_periph/M02_ACLK]
+  connect_bd_net -net clk_wiz_0_clk_out148_5 [get_bd_pins clk_wiz_vidout/clk_out148_5] [get_bd_pins v_tc_0/clk] [get_bd_pins v_axi4s_vid_out_0/aclk] [get_bd_pins rst_clk_wiz_0_148M/slowest_sync_clk] [get_bd_ports vga_clk] [get_bd_pins axi_vdma_0/m_axis_mm2s_aclk] [get_bd_pins axi_vdma_0/m_axi_mm2s_aclk] [get_bd_pins axi_smc_mem/aclk1] [get_bd_pins axi_vdma_0/s_axi_lite_aclk] [get_bd_pins axi_periph/M02_ACLK]
   connect_bd_net -net clk_wiz_0_locked [get_bd_pins clk_wiz_vidout/locked] [get_bd_pins rst_clk_wiz_0_148M/dcm_locked] [get_bd_pins vid_dbg_concat/In3]
   connect_bd_net -net clk_wiz_adc_clk_out50 [get_bd_pins clk_wiz_adc/clk_out50] [get_bd_pins ad9215_capture_0/adc_clk]
   connect_bd_net -net irq_concat_dout [get_bd_pins irq_concat/dout] [get_bd_pins axi_intc_0/intr]
   connect_bd_net -net mdm_1_debug_sys_rst [get_bd_pins mdm_1/Debug_SYS_Rst] [get_bd_pins rst_mig_7series_0_87M/mb_debug_sys_rst]
-  connect_bd_net -net microblaze_0_Clk [get_bd_pins mig_7series_0/ui_clk] [get_bd_pins microblaze_0_local_memory/LMB_Clk] [get_bd_pins rst_mig_7series_0_87M/slowest_sync_clk] [get_bd_pins axi_uartlite_0/s_axi_aclk] [get_bd_pins axi_seven_seg_v1_0_0/s00_axi_aclk] [get_bd_pins axi_intc_0/s_axi_aclk] [get_bd_pins microblaze_0/Clk] [get_bd_pins axi_smc_mem/aclk] [get_bd_pins axi_periph/ACLK] [get_bd_pins axi_periph/S00_ACLK] [get_bd_pins axi_periph/M00_ACLK] [get_bd_pins axi_periph/M01_ACLK] [get_bd_pins axi_periph/M03_ACLK] [get_bd_pins axi_periph/M04_ACLK] [get_bd_pins axi_periph/M05_ACLK] [get_bd_pins axi_dma_adc/s_axi_lite_aclk] [get_bd_pins axi_dma_adc/m_axi_s2mm_aclk] [get_bd_pins ad9215_capture_0/aclk] [get_bd_pins axi_periph/M06_ACLK] [get_bd_pins axi_gpio_vid/s_axi_aclk] [get_bd_pins axi_periph/M07_ACLK] [get_bd_pins axi_gpio_mon0/s_axi_aclk] [get_bd_pins axi_periph/M08_ACLK] [get_bd_pins axi_gpio_mon1/s_axi_aclk]
+  connect_bd_net -net microblaze_0_Clk [get_bd_pins mig_7series_0/ui_clk] [get_bd_pins microblaze_0_local_memory/LMB_Clk] [get_bd_pins rst_mig_7series_0_87M/slowest_sync_clk] [get_bd_pins axi_uartlite_0/s_axi_aclk] [get_bd_pins axi_seven_seg_v1_0_0/s00_axi_aclk] [get_bd_pins axi_intc_0/s_axi_aclk] [get_bd_pins microblaze_0/Clk] [get_bd_pins axi_smc_mem/aclk] [get_bd_pins axi_periph/ACLK] [get_bd_pins axi_periph/S00_ACLK] [get_bd_pins axi_periph/M00_ACLK] [get_bd_pins axi_periph/M01_ACLK] [get_bd_pins axi_periph/M03_ACLK] [get_bd_pins axi_periph/M04_ACLK] [get_bd_pins axi_periph/M05_ACLK] [get_bd_pins axi_dma_adc/s_axi_lite_aclk] [get_bd_pins axi_dma_adc/m_axi_s2mm_aclk] [get_bd_pins ad9215_capture_0/aclk] [get_bd_pins axi_periph/M06_ACLK] [get_bd_pins axi_gpio_vid/s_axi_aclk]
   connect_bd_net -net mig_7series_0_mmcm_locked [get_bd_pins mig_7series_0/mmcm_locked] [get_bd_pins rst_mig_7series_0_87M/dcm_locked]
   connect_bd_net -net mig_7series_0_ui_addn_clk_0 [get_bd_pins mig_7series_0/ui_addn_clk_0] [get_bd_pins mig_7series_0/clk_ref_i]
   connect_bd_net -net mig_7series_0_ui_addn_clk_1 [get_bd_pins mig_7series_0/ui_addn_clk_1] [get_bd_pins axi_seven_seg_v1_0_0/clk100] [get_bd_pins clk_wiz_vidout/clk_in1] [get_bd_pins clk_wiz_adc/clk_in1]
   connect_bd_net -net mig_7series_0_ui_clk_sync_rst [get_bd_pins mig_7series_0/ui_clk_sync_rst] [get_bd_pins rst_mig_7series_0_87M/ext_reset_in] [get_bd_pins clk_wiz_vidout/reset] [get_bd_pins rst_clk_wiz_0_148M/ext_reset_in] [get_bd_pins clk_wiz_adc/reset]
   connect_bd_net -net reset_rtl_0_1 [get_bd_ports rst] [get_bd_pins mig_7series_0/sys_rst]
-  connect_bd_net -net rst_clk_wiz_0_148M_peripheral_aresetn [get_bd_pins rst_clk_wiz_0_148M/peripheral_aresetn] [get_bd_pins v_tc_0/resetn] [get_bd_pins v_axi4s_vid_out_0/aresetn] [get_bd_pins vid_dbg_concat/In4] [get_bd_pins axis_stream_mon_0/resetn] [get_bd_pins axi_vdma_0/axi_resetn] [get_bd_pins axi_periph/M02_ARESETN]
+  connect_bd_net -net rst_clk_wiz_0_148M_peripheral_aresetn [get_bd_pins rst_clk_wiz_0_148M/peripheral_aresetn] [get_bd_pins v_tc_0/resetn] [get_bd_pins v_axi4s_vid_out_0/aresetn] [get_bd_pins vid_dbg_concat/In4] [get_bd_pins axi_vdma_0/axi_resetn] [get_bd_pins axi_periph/M02_ARESETN]
   connect_bd_net -net rst_mig_7series_0_87M_bus_struct_reset [get_bd_pins rst_mig_7series_0_87M/bus_struct_reset] [get_bd_pins microblaze_0_local_memory/SYS_Rst]
   connect_bd_net -net rst_mig_7series_0_87M_mb_reset [get_bd_pins rst_mig_7series_0_87M/mb_reset] [get_bd_pins microblaze_0/Reset]
-  connect_bd_net -net rst_mig_7series_0_87M_peripheral_aresetn [get_bd_pins rst_mig_7series_0_87M/peripheral_aresetn] [get_bd_pins mig_7series_0/aresetn] [get_bd_pins axi_uartlite_0/s_axi_aresetn] [get_bd_pins axi_seven_seg_v1_0_0/s00_axi_aresetn] [get_bd_pins axi_intc_0/s_axi_aresetn] [get_bd_pins axi_smc_mem/aresetn] [get_bd_pins axi_periph/ARESETN] [get_bd_pins axi_periph/S00_ARESETN] [get_bd_pins axi_periph/M00_ARESETN] [get_bd_pins axi_periph/M01_ARESETN] [get_bd_pins axi_periph/M03_ARESETN] [get_bd_pins axi_periph/M04_ARESETN] [get_bd_pins axi_periph/M05_ARESETN] [get_bd_pins axi_dma_adc/axi_resetn] [get_bd_pins ad9215_capture_0/aresetn] [get_bd_pins axi_periph/M06_ARESETN] [get_bd_pins axi_gpio_vid/s_axi_aresetn] [get_bd_pins axi_periph/M07_ARESETN] [get_bd_pins axi_gpio_mon0/s_axi_aresetn] [get_bd_pins axi_periph/M08_ARESETN] [get_bd_pins axi_gpio_mon1/s_axi_aresetn]
+  connect_bd_net -net rst_mig_7series_0_87M_peripheral_aresetn [get_bd_pins rst_mig_7series_0_87M/peripheral_aresetn] [get_bd_pins mig_7series_0/aresetn] [get_bd_pins axi_uartlite_0/s_axi_aresetn] [get_bd_pins axi_seven_seg_v1_0_0/s00_axi_aresetn] [get_bd_pins axi_intc_0/s_axi_aresetn] [get_bd_pins axi_smc_mem/aresetn] [get_bd_pins axi_periph/ARESETN] [get_bd_pins axi_periph/S00_ARESETN] [get_bd_pins axi_periph/M00_ARESETN] [get_bd_pins axi_periph/M01_ARESETN] [get_bd_pins axi_periph/M03_ARESETN] [get_bd_pins axi_periph/M04_ARESETN] [get_bd_pins axi_periph/M05_ARESETN] [get_bd_pins axi_dma_adc/axi_resetn] [get_bd_pins ad9215_capture_0/aresetn] [get_bd_pins axi_periph/M06_ARESETN] [get_bd_pins axi_gpio_vid/s_axi_aresetn]
   connect_bd_net -net trig_in_zero_dout [get_bd_pins trig_in_zero/dout] [get_bd_pins ad9215_capture_0/trig_in]
   connect_bd_net -net v_axi4s_vid_out_0_fifo_read_level [get_bd_pins v_axi4s_vid_out_0/fifo_read_level] [get_bd_pins vid_dbg_concat/In10]
   connect_bd_net -net v_axi4s_vid_out_0_locked [get_bd_pins v_axi4s_vid_out_0/locked] [get_bd_pins vid_dbg_concat/In0]
@@ -1021,8 +978,6 @@ connect_bd_intf_net -intf_net [get_bd_intf_nets axi_vdma_0_M_AXIS_MM2S] [get_bd_
   assign_bd_address -offset 0x80000000 -range 0x10000000 -target_address_space [get_bd_addr_spaces axi_vdma_0/Data_MM2S] [get_bd_addr_segs mig_7series_0/memmap/memaddr] -force
   assign_bd_address -offset 0x44A10000 -range 0x00001000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs ad9215_capture_0/s_axil/reg0] -force
   assign_bd_address -offset 0x41E00000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_dma_adc/S_AXI_LITE/Reg] -force
-  assign_bd_address -offset 0x40010000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_gpio_mon0/S_AXI/Reg] -force
-  assign_bd_address -offset 0x40020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_gpio_mon1/S_AXI/Reg] -force
   assign_bd_address -offset 0x40000000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_gpio_vid/S_AXI/Reg] -force
   assign_bd_address -offset 0x41200000 -range 0x00010000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_intc_0/S_AXI/Reg] -force
   assign_bd_address -offset 0x00004000 -range 0x00001000 -target_address_space [get_bd_addr_spaces microblaze_0/Data] [get_bd_addr_segs axi_seven_seg_v1_0_0/s00_axi/reg0] -force

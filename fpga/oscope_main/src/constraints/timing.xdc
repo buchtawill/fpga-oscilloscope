@@ -8,7 +8,3 @@
 # read by SW only, and AXI GPIO double-registers its inputs. Not a functional path.
 set_false_path -through [get_pins -hier -filter {NAME =~ *axi_gpio_vid/gpio_io_i[*]}]
 set_false_path -through [get_pins -hier -filter {NAME =~ *axi_gpio_vid/gpio2_io_i[*]}]
-# axi_gpio_mon0/1 (ui_clk) read axis_stream_mon snapshots (148.5 MHz), stable for a whole frame;
-# SW reads twice and accepts equal values. Debug only.
-set_false_path -through [get_pins -hier -filter {NAME =~ *axi_gpio_mon*/gpio_io_i[*]}]
-set_false_path -through [get_pins -hier -filter {NAME =~ *axi_gpio_mon*/gpio2_io_i[*]}]

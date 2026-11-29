@@ -1,7 +1,7 @@
 ---
 title: MicroBlaze System
 area: rtl
-updated: 2026-11-29 19:03 UTC
+updated: 2026-11-29 19:28 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, fpga/oscope_main/oscope_main_proj/oscope_main_proj.runs/impl_1/, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd]
 ---
 # MicroBlaze system (`design_1`)
@@ -20,12 +20,14 @@ All AXI runs on MIG `ui_clk` (87.504375 MHz) except the VDMA (148.5 MHz pixel cl
 | `axi_uartlite_0` | UART Lite 115200 | 0x4060_0000 |
 | `axi_seven_seg_v1_0_0` | module ref `seven_seg`, see [custom IP](custom_ip.md) | 0x0000_4000 |
 | `axi_intc_0` | AXI INTC 4.1, fed by `irq_concat` (In0 VDMA, In1 DMA S2MM, In2 ad9215, In3 UART) | 0x4120_0000 |
-| `axi_vdma_0` | VDMA 6.3, MM2S only, all clocks 148.5 MHz, burst 256, 128-bit, line buffer 2048 (2026-11-29 18:46 UTC); see [video pipeline](video_pipeline.md) | 0x44A0_0000 |
+| `axi_vdma_0` | VDMA 6.3, MM2S only, all clocks 148.5 MHz, burst 8, 64-bit, line buffer 512 (reverted 2026-11-29 19:28 UTC; VDMA async=0); see [video pipeline](video_pipeline.md) | 0x44A0_0000 |
 | `ad9215_capture_0` | module ref `ad9215_capture_wrapper`, see [architecture](ad9215_capture_arch.md) | 0x44A1_0000 (4 KB) |
 | `axi_dma_adc` | AXI DMA 7.1, S2MM simple mode, 16-bit stream | 0x41E0_0000 |
 | `clk_wiz_vidout` / `clk_wiz_adc` | MMCMs from `ui_addn_clk_1` (100 MHz): 148.5 MHz / 50 MHz | |
 | `v_tc_0`, `v_axi4s_vid_out_0` | fixed 1080p timing + video out | |
 | `rst_mig_7series_0_87M`, `rst_clk_wiz_0_148M` | resets for ui_clk / pixel clock | |
+| `axi_gpio_vid` + `vid_dbg_concat` | vid_out status register (inputs only, 2 ch), see [video pipeline](video_pipeline.md) | 0x4000_0000 |
+| `vid_blank_gate_0` | blanks pixels outside active video | |
 | `trig_in_zero`, `xlconstant_0` | ties (no trigger pin; video clock enables) | |
 
 Software: [Vitis flow](../sw/vitis_flow.md). Build: [build flow](build_flow.md).
@@ -85,6 +87,7 @@ FAST mode, `C_USE_INTERRUPT=2`), so several sources need `axi_intc`. Currently N
 Routed (2026-11-27): WNS +0.193 ns, WHS +0.025 ns, 19,480 LUT (60%), 20,798 FF, 28.5 RAMB36, 7 DSP.
 Routed (2026-11-29 18:55 UTC, + waveform gen, video debug GPIO, stream monitor, VDMA on 148.5 MHz): WNS +0.180 ns,
 20,386 LUT (62.5%), 38.5 BRAM tiles.
+Routed (2026-11-29 19:28 UTC, cleanup build: VDMA burst 8/64-bit/512 on 148.5 MHz, stream monitor + its 2 GPIOs removed, `axi_periph` NUM_MI 7, vid status GPIO + blank gate kept): WNS +0.549 ns, WHS +0.010 ns, 19,907 LUT (61.1%), 30 BRAM tiles (29 RAMB36 + 2 RAMB18). Pending hardware validation.
 > [!unverified] `report_cdc` not reviewed for the new adc_clk crossings in the full design.
 
 ## AXI DMA S2MM buffering (from Vivado 2024.1 `axi_dma_v7_1` / `axi_datamover_v5_1` source)

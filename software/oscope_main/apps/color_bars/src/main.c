@@ -61,24 +61,6 @@ typedef struct {
 	u32 fifo_min, fifo_max;
 } vid_dbg_t;
 
-/*
- * AXIS stream monitor on VDMA M_AXIS_MM2S -> vid_out (axis_stream_mon, added 2026-11-29).
- * Snapshots of the previous frame, updated at each SOF; read twice, accept when equal.
- *   MON0 CH1 = {line_max[15:0], line_min[15:0]} (beats per line)   CH2 = {lines[15:0], frames[15:0]}
- *   MON1 CH1 = starve cycles (in a line, tvalid = 0)               CH2 = {sof_mid[7:0], bkpres[31:8]}
- * Expected at 1080p: line_min = line_max = 1920, lines = 1080, frames incrementing.
- */
-#ifdef XPAR_AXI_GPIO_MON0_BASEADDR
-#define MON0_BASE XPAR_AXI_GPIO_MON0_BASEADDR
-#else
-#define MON0_BASE 0x40010000U
-#endif
-#ifdef XPAR_AXI_GPIO_MON1_BASEADDR
-#define MON1_BASE XPAR_AXI_GPIO_MON1_BASEADDR
-#else
-#define MON1_BASE 0x40020000U
-#endif
-
 /* VDMA MM2S register offsets (PG020) */
 #define VDMA_MM2S_DMACR   0x00U
 #define VDMA_MM2S_DMASR   0x04U
@@ -205,21 +187,6 @@ static void vid_dbg_print(const char *when)
 		INFO("[%s] video output locked, hsync/vsync toggling", when);
 }
 
-/* Read a value that changes asynchronously (once per frame): retry until two reads agree. */
-static u32 read_stable(UINTPTR addr)
-{
-	u32 a, b, i;
-
-	a = Xil_In32(addr);
-	for (i = 0; i < 8; i++) {
-		b = Xil_In32(addr);
-		if (a == b)
-			return a;
-		a = b;
-	}
-	return a;
-}
-
 /* Debug (1): what the VDMA MM2S channel actually holds after configuration. */
 static void vdma_regs_print(void)
 {
@@ -234,29 +201,6 @@ static void vdma_regs_print(void)
 	INFO("VDMA MM2S VSIZE=%u HSIZE=%u STRIDE=%u FRMDLY=%u ADDR1=0x%08x (expect 1080 / %u / %u / 0 / 0x%08x)",
 	     Xil_In32(b + VDMA_MM2S_VSIZE), Xil_In32(b + VDMA_MM2S_HSIZE), st & 0xFFFFU, (st >> 24) & 0x1FU,
 	     Xil_In32(b + VDMA_MM2S_ADDR1), (u32)STRIDE, (u32)STRIDE, (u32)FB_BASE);
-}
-
-/* Debug (2): AXIS stream monitor snapshot of the last complete frame. */
-static void stream_mon_print(const char *when)
-{
-	u32 l  = read_stable(MON0_BASE + 0x0);
-	u32 lf = read_stable(MON0_BASE + 0x8);
-	u32 sv = read_stable(MON1_BASE + 0x0);
-	u32 bp = read_stable(MON1_BASE + 0x8);
-	u32 lmin = l & 0xFFFFU, lmax = l >> 16, lines = lf >> 16, frames = lf & 0xFFFFU;
-
-	INFO("[%s] stream: frames=%u lines/frame=%u beats/line min=%u max=%u starve_cycles=%u "
-	     "backpressure_cycles~%u sof_mid_line=%u",
-	     when, frames, lines, lmin, lmax, sv, (bp & 0xFFFFFFU) << 8, bp >> 24);
-	if (frames == 0)
-		WARN("[%s] stream: no SOF (tuser) seen on VDMA -> vid_out", when);
-	else if (lmin != H_ACTIVE || lmax != H_ACTIVE || lines != V_ACTIVE)
-		ERROR("[%s] stream: frame shape %u..%u x %u, expected %u x %u (VDMA config / packing)",
-		      when, lmin, lmax, lines, H_ACTIVE, V_ACTIVE);
-	else if (sv > 0)
-		WARN("[%s] stream: shape OK, but VDMA starved %u cycles/frame (bandwidth/latency)", when, sv);
-	else
-		INFO("[%s] stream: 1920x1080 frames, no starvation", when);
 }
 
 static int start_vdma(XAxiVdma *vdma)
@@ -339,13 +283,11 @@ int main(void)
 		INFO("VDMA running, colour bars should be on the display");
 	vdma_regs_print();
 	vid_dbg_print("after VDMA start");
-	stream_mon_print("after VDMA start");
 
 	/* Every 2 s: video-output status, plus the VDMA status register if it changed. */
 	while (1) {
 		sleep(2);
 		vid_dbg_print("periodic");
-		stream_mon_print("periodic");
 		sr = Xil_In32(XPAR_XAXIVDMA_0_BASEADDR + XAXIVDMA_TX_OFFSET + XAXIVDMA_SR_OFFSET);
 		if (sr != last_sr) {
 			WARN("MM2S status changed");
