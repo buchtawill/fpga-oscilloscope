@@ -1,7 +1,7 @@
 ---
 title: Build Flow
 area: rtl
-updated: 2026-11-29 19:03 UTC
+updated: 2026-11-30 04:53 UTC
 sources: [fpga/oscope_main/, fpga/shared_ip/, fpga/archive/]
 ---
 # Build flow
@@ -75,6 +75,12 @@ fpga/
   - Moving one clock of a multi-clock IP (VDMA) can make validate pick a **sync mode across async
     clocks** (`c_prmry_is_aclk_async` 0). Check it after any clock edit.
   - Debug-only GPIO inputs from another clock domain need false paths (see `timing.xdc`).
+- **MDM "Enable Debug Register Access From AXI" (`C_DBG_REG_ACCESS 1`) disconnects JTAG debug** (2026-11-30 04:53 UTC):
+  the mdm_riscv GUI code forces `C_USE_BSCAN` to 3 = NONE when it is set (debug driven from AXI
+  instead of JTAG, for software/remote debuggers). Result: no BSCANE2 in the design, xsdb sees only
+  the xc7a50t after programming ("no MicroBlaze V target found"), DONE still lights. Keep it 0
+  (`C_USE_BSCAN` 0 = INTERNAL). `C_DBG_MEM_ACCESS` (MDM AXI master) is independent and fine.
+  Check after MDM edits: `BSCANE2` count = 1 in `design_1_wrapper_utilization_placed.rpt`.
 - Synth/impl Critical Warning Common 17-55 from `oscope_main.xdc` lines 47-72 (IOSTANDARD on
   empty banks 0/34/35 and `gain_ctl` pins). Pre-existing, unrelated to the BD.
 

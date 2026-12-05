@@ -9,7 +9,7 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 
 ## PCB (`pcb/`)
 - [Analog front end](pcb/analog_front_end.md): input attenuation relays, op-amp, single-to-differential, ADC drive
-- [ADC (AD9215)](pcb/adc_ad9215.md): 10-bit 65 MSPS ADC, interface to the FPGA
+- [ADC (AD9215)](pcb/adc_ad9215.md): AD9215BRUZ-105 (10-bit, up to 105 MSPS), interface to the FPGA
 - [Board stackup](pcb/board_stackup.md): 8-layer stackup, impedance control, fab
 - [DDR3 layout](pcb/ddr3_layout.md): MT41J128M16 x16, banks, MIG settings
 - [Power](pcb/power.md): ADP5052 PMIC, LDOs, DDR termination
@@ -28,4 +28,5 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 - [BD Tcl editing](rtl/bd_tcl_editing.md): worked example of a headless block-design edit script (module ref, monitor-mode AXIS tap, GPIO, interconnect, clock moves) + pitfalls
 
 ## Software (`sw/`)
-- [Vitis flow](sw/vitis_flow.md): scripted oscope_main Vitis workspace, XSA handoff, color_bars + ddr_test apps
+- [Vitis flow](sw/vitis_flow.md): scripted oscope_main Vitis workspace, XSA handoff, color_bars + ddr_test apps, JTAG image loader (color_bar_image)
+- [oscope_self_test](sw/oscope_self_test.md): full-datapath self-test app architecture: modules, DDR map, register settings, trace drawing, timing budget

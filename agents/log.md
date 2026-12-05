@@ -287,3 +287,34 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Request: remove debug leftovers, restore VDMA to burst 8 / 64-bit / line buffer 512 (keep 148.5 MHz clocks), keep only the vid_out status GPIO.
 - Why: bandwidth settings were not the fix and cost ~8.5 BRAM tiles; the monitor served its purpose.
 - Did: BD edit via Tcl (monitor + 2 GPIOs deleted, axi_periph NUM_MI 7, no ILAs/other debug cells found), timing.xdc false paths for mon GPIOs removed, color_bars stream_mon code removed, bitstream + bdtcl + Vitis rebuilt. Routed WNS +0.549, WHS +0.010, 19,907 LUT, 30 BRAM tiles. Not on hardware yet.
+
+## [2026-11-30 04:27 UTC] build | JTAG progressive image loader; color_bars back to plain bars
+- Request: drop the photo-in-ELF overlay; load an image into the live framebuffer over JTAG line by line instead.
+- Why: a 1.5 MB ELF per image is slow and inflexible; the VDMA scans DDR so host writes show immediately; also measures JTAG write rate.
+- Did: color_bars mailbox 0x80FF_FF00 (0 / C01BF00D ready / C01BFA11 fail); scripts/color_bar_image.py + load_image.tcl (auto probe running-hart access on Hart #0 then RISC-V target, else halt mode); run_app.tcl sourceable as library; img_to_header .bgr24 mode; Makefile run APP=color_bar_image; asset -> software/oscope_main/assets/. color_bars built; loader mock-tested only, not on HW.
+
+## [2026-11-30 04:41 UTC] build | oscope_self_test app: full datapath on a scope screen
+- Request: modular bare-metal app: capture test sine 10 kHz / 512 codes ("2 Vpp") -> axi_dma_adc -> DDR -> red trace on a graticule at 100 us/div + stats panel on VGA.
+- Why: first SW exercise of the whole capture/DMA/record path, with on-screen self-checks (seq, length, trailer stats vs samples).
+- Did: apps/oscope_self_test (video, gfx+font8x13 from public-domain misc-fixed 8x13B, fmt, capture, adc_dma, record, measure, scope_ui, main) + host test (test/); vitis_common.py APP_BUILD_OPTIONS (copy generated ad9215_capture_regs.h, -O2, stack 16 KB). Page sw/oscope_self_test.md.
+- Findings: decim /40 -> 1250 samples = 1 ms = 1 px/sample; template default is -O0 + 1 KB stack; never deref the packed PeakRDL struct on RV32 (byte accesses). Built OK, host checks pass; not on HW yet.
+
+## [2026-12-05 17:52 UTC] build | self-test no_draw / draw_slow variants + vid_out diagnostics
+- Request: isolate why vid_out loses lock (DMA traffic vs CPU drawing) and get better video diagnostics.
+- Why: draw-only already fails; the polled 20 ms `underflow` sample cannot see single-cycle pulses.
+- Did: variants no_draw (APP_NO_DRAW) and draw_slow (APP_DRAW_ONLY_RATE_HZ=2U); video.c sticky CH1 decode + lock watchdog; report shows vlock counts. All 4 variants build, 0 app warnings; host test passes; not run on HW.
+
+## [2026-12-05 18:00 UTC] build | self-test: computed plot background + packed stores
+- Request: cut CPU framebuffer DDR traffic (no_draw HW run: 910 wfm/s, locked; drawing is what breaks vid_out).
+- Why: write-through D-cache makes every store an AXI write; erase also read 3 B/px from the 6 MB bg copy (cache miss each).
+- Did: scope_ui plot_color() from per-column/row flag tables (no bg reads), gfx_put_px2 (2 stores/px), gfx_write_bytes + buffered opaque glyph cells. Host test checks plot_bg == bg surface at all plot pixels + store helpers; all 4 variants build, 0 app warnings; not on HW.
+
+## [2026-12-05 18:09 UTC] build | ddr_stress variant for vid_out lock loss
+- Request: measure which CPU DDR access pattern (bank, stride, R/W, rate) breaks 1080p lock.
+- Why: all drawing apps still lose lock; MIG is BANK_ROW_COLUMN so CPU data and the VDMA fb share bank 0.
+- Did: variant oscope_self_test_ddr_stress (APP_DDR_STRESS, src/stress.[ch], 12 phases); all 5 variants build, 0 app warnings, host test passes; not on HW. Docs: oscope_self_test, vitis_flow, status.
+
+## [2026-12-05 18:16 UTC] build | ddr_stress: narrow-store phases
+- Request: HW showed all 32-bit/read stress phases keep lock, but drawing (sb/sh stores) does not; test narrow stores.
+- Why: write-through D-cache makes each sb/sh a single-beat narrow AXI write through SmartConnect into a MIG with NARROW_BURST=0.
+- Did: stress.c now 20 phases (W8/W16 col+seq, PX3 = old 3x sb, PX2 = gfx_put_px2, BANK3 W8/W16 first; ref phase by flag); objdump shows exact sb/sh. 3 variants build, 0 app warnings, host test passes; not on HW.

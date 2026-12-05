@@ -1,7 +1,7 @@
 ---
 title: ad9215_capture architecture
 area: rtl
-updated: 2026-11-29
+updated: 2026-12-05 18:07 UTC
 sources: [fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_capture_pkg.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_test_src.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_sine_lut.sv, fpga/shared_ip/ad9215_capture/scripts/gen_sine_lut.py]
 ---
 # ad9215_capture architecture
@@ -16,6 +16,7 @@ Replaces the legacy `adc_capture` ([legacy IP](legacy_ip.md)).
 
 ## Datapath
 Diagram: [`docs/ad9215_capture_datapath.md`](../../docs/ad9215_capture_datapath.md) (Mermaid).
+Block diagram (draw.io, 2 pages: datapath/clock domains, control/registers): [`ad9215_capture.drawio`](../../fpga/shared_ip/ad9215_capture/ad9215_capture.drawio) (generated 2026-12-05 18:07 UTC from rtl/ at 3007c1b).
 `ad9215_adc_if` (50 MSPS, adc_clk) → offset binary to signed → `ad9215_test_src` → decimation → trigger → BRAM ring
 (32K x 16, `DEPTH_LOG2`) → readout FSM → AXIS (header + samples, TLAST) → AXI DMA S2MM
 (validated IP, out of TB scope). Registers: PeakRDL AXI4-Lite regblock on aclk; config is

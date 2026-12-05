@@ -1,7 +1,7 @@
 ---
 title: System overview
 area: overview
-updated: 2026-11-29
+updated: 2026-11-30 04:59 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, board/eagle/reva_artix.sch, software/oscope_main/]
 ---
 # System overview
@@ -11,7 +11,7 @@ Current state and next steps: [Status](status.md).
 
 - **FPGA:** Xilinx Artix-7 XC7A50T-1FTG256. Active design `fpga/oscope_main` (Vivado 2024.1),
   MicroBlaze V (RISC-V) soft CPU, see [MicroBlaze system](rtl/microblaze_system.md)
-- **ADC:** AD9215BRUZ-65, 10-bit, 65 MSPS (run at 50 MSPS), see [ADC](pcb/adc_ad9215.md)
+- **ADC:** AD9215BRUZ-105 (populated; BOM says -65), 10-bit, up to 105 MSPS (run at 50 MSPS), see [ADC](pcb/adc_ad9215.md)
 - **Capture IP:** `ad9215_capture` (trigger, decimation, ring buffer, AFE control, test
   waveform source), see [architecture](rtl/ad9215_capture_arch.md)
 - **Memory:** DDR3, MT41J128M16 (x16, 256 MB at 0x8000_0000), see [DDR3 layout](pcb/ddr3_layout.md)

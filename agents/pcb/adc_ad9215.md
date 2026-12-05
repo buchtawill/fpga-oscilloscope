@@ -1,12 +1,17 @@
 ---
 title: ADC (AD9215)
 area: pcb
-updated: 2026-11-29
+updated: 2026-11-30 04:59 UTC
 sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRUZ-65.lbr, fpga/archive/adc_bringup/src/hdl/adc_fsm.v, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # AD9215 ADC
 
-- Part: **AD9215BRUZ-65**: 10-bit, 65 MSPS, parallel CMOS output, plus an `OR` (overrange) bit.
+- Part **populated on the rev A board: AD9215BRUZ-105** (105 MSPS grade; user-confirmed 2026-11-30 04:59 UTC):
+  10-bit, parallel CMOS output, plus an `OR` (overrange) bit. Currently clocked at 50 MSPS
+  (`clk_wiz_adc`); the -105 grade allows up to 105 MSPS.
+> [!conflict] The BOM (`board/fab/reva/reva_artix_bom.csv` line 62) and the Eagle library
+> (`AD9215BRUZ-65.lbr`) say **AD9215BRUZ-65**; the board actually carries the **-105** (user,
+> 2026-11-30 04:59 UTC). Same package/pinout across speed grades; the BOM/library are the stale side.
 - Driven differentially by the [analog front end](analog_front_end.md).
 - RTL: top ports `adc_data[9:0]` + `adc_or` into `ad9215_capture` (`adc_d`), which also drives
   `adc_clk_out` and `adc_pdwn` ([ad9215_capture](../rtl/ad9215_capture_arch.md)). (2023 RTL called it `adcVal`.)
@@ -29,9 +34,11 @@ sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRU
 `LTC2630` (U5) drives `DACOUT` (the DAC-out BNC via IC600), not an AFE offset. There is no
 FPGA-controlled input offset.
 
-## Datasheet numbers (`docs/ad9215.pdf`, -65 grade)
+## Datasheet numbers (`docs/ad9215.pdf`; recorded from the -65 grade column)
+> [!unverified] The populated part is the -105 grade (2026-11-30 04:59 UTC); re-read its column for the
+> sample-rate range, tOD and timing before running above 50 MSPS.
 - Output delay tOD 2.5 / 4.8 / 6.5 ns (min/typ/max), pipeline latency 5 cycles.
-- Clock 5 to 65 MSPS. Aperture jitter 0.5 ps rms.
+- Clock 5 to 65 MSPS (-65 grade; the -105 grade goes to 105 MSPS). Aperture jitter 0.5 ps rms.
 - Wake-up from PDWN about 7 ms. Out-of-range recovery 1 cycle.
 - Offset binary: code 512 = 0 V differential. Full scale is 2 V p-p (VREF = 1 V).
   Two's complement is offset binary with the MSB inverted.

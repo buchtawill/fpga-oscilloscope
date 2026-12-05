@@ -8,6 +8,7 @@ Hardware handoff: fpga/oscope_main/oscope_main_proj/oscope_main_proj.xsa (make b
 """
 
 import os
+import re
 import shutil
 import signal
 import sys
@@ -30,6 +31,26 @@ PLATFORM_XPFM = os.path.join(
 
 # Template files the app's own src/ may replace (lscript.ld) or must keep (CMake).
 TEMPLATE_KEEP = {"CMakeLists.txt", "UserConfig.cmake", "Empty_applicationExample.cmake"}
+
+REPO_ROOT = os.path.abspath(os.path.join(ROOT_DIR, "../.."))
+
+# Per-app build options, applied after the template is created and apps/<app>/src is copied
+# into the component (the template's CMake collects src/*.c and src/*.h, not subdirectories).
+#   extra_files: (repo-relative path, how to generate it) copied into the component src/:
+#                generated headers stay build products, never hand-copied into apps/.
+#                NOTE: the Makefile does not track them; rebuild the app after regenerating.
+#   opt_level:   USER_COMPILE_OPTIMIZATION_LEVEL in UserConfig.cmake (template default -O0)
+#   stack_size:  default _STACK_SIZE in the component's lscript.ld (template default 0x400)
+APP_BUILD_OPTIONS = {
+    "oscope_self_test": {
+        "extra_files": [
+            ("fpga/shared_ip/ad9215_capture/rdl/out/ad9215_capture_regs.h",
+             "make -C fpga/shared_ip/ad9215_capture regs"),
+        ],
+        "opt_level": "-O2",
+        "stack_size": 0x4000,
+    },
+}
 
 
 def log(tag, func, msg, level="INFO"):
@@ -55,17 +76,38 @@ def install_sigint(tag):
     signal.signal(signal.SIGINT, handler)
 
 
+VARIANTS_FILE = os.path.join(APPS_DIR, "variants.txt")
+
+
+def load_variants():
+    """apps/variants.txt: {variant: (source_app, [defines])}. Also read by the Makefile."""
+    variants = {}
+    if os.path.exists(VARIANTS_FILE):
+        with open(VARIANTS_FILE) as f:
+            for line in f:
+                fields = line.split("#", 1)[0].split()
+                if len(fields) >= 2:
+                    variants[fields[0]] = (fields[1], fields[2:])
+    return variants
+
+
+def app_src_dir(app):
+    """Source dir of an app or of a variant's source app."""
+    src_app = load_variants().get(app, (app, []))[0]
+    return os.path.join(APPS_DIR, src_app, "src")
+
+
 def all_apps():
-    return sorted(d for d in os.listdir(APPS_DIR)
-                  if os.path.isdir(os.path.join(APPS_DIR, d, "src")))
+    return sorted([d for d in os.listdir(APPS_DIR)
+                   if os.path.isdir(os.path.join(APPS_DIR, d, "src"))] + list(load_variants()))
 
 
 def resolve_apps(tag, argv):
-    """App names from the command line, or every app under apps/ when none given."""
+    """App names from the command line, or every app under apps/ (+ variants) when none given."""
     apps = argv or all_apps()
     for a in apps:
-        if not os.path.isdir(os.path.join(APPS_DIR, a, "src")):
-            die(tag, "resolve_apps", f"No sources at {os.path.join(APPS_DIR, a, 'src')}")
+        if not os.path.isdir(app_src_dir(a)):
+            die(tag, "resolve_apps", f"No sources at {app_src_dir(a)}")
     if not apps:
         die(tag, "resolve_apps", f"No apps found under {APPS_DIR}")
     return apps
@@ -89,7 +131,7 @@ def create_and_build_app(tag, client, app):
     comp = client.create_app_component(
         name=app, platform=PLATFORM_XPFM, domain=DOMAIN, template="empty_application")
 
-    src = os.path.join(APPS_DIR, app, "src")
+    src = app_src_dir(app)
     dst = os.path.join(app_dir, "src")
     for f in os.listdir(src):
         if f in TEMPLATE_KEEP:
@@ -98,6 +140,7 @@ def create_and_build_app(tag, client, app):
     shutil.copytree(src, dst, dirs_exist_ok=True)
     note = " (custom lscript.ld)" if os.path.exists(os.path.join(src, "lscript.ld")) else ""
     log(tag, "create_and_build_app", f"Imported sources from {src}{note}")
+    apply_build_options(tag, app, dst)
 
     log(tag, "create_and_build_app", f"Building {app}")
     if comp.build() != 0:
@@ -106,3 +149,47 @@ def create_and_build_app(tag, client, app):
     if not os.path.exists(elf):
         die(tag, "create_and_build_app", f"{app} build reported success but {elf} is missing")
     log(tag, "create_and_build_app", f"{app} built: {elf}")
+
+
+def _patch_file(tag, path, pattern, repl, what):
+    with open(path) as f:
+        text = f.read()
+    new, n = re.subn(pattern, repl, text, count=1, flags=re.M)
+    if n != 1:
+        die(tag, "apply_build_options", f"{what}: pattern {pattern!r} not found in {path}")
+    with open(path, "w") as f:
+        f.write(new)
+
+
+def apply_build_options(tag, app, dst):
+    """Apply APP_BUILD_OPTIONS[app] to the component sources in dst (no-op for other apps)."""
+    variant = load_variants().get(app)
+    opts = dict(APP_BUILD_OPTIONS.get(variant[0] if variant else app, {}))
+    if variant:
+        opts["defines"] = opts.get("defines", []) + variant[1]
+        log(tag, "apply_build_options", f"{app}: variant of {variant[0]}, defines {variant[1]}")
+    if not opts:
+        return
+    for rel, how in opts.get("extra_files", []):
+        path = os.path.join(REPO_ROOT, rel)
+        if not os.path.exists(path):
+            die(tag, "apply_build_options", f"{app} needs {rel}: generate it with `{how}`")
+        shutil.copy2(path, os.path.join(dst, os.path.basename(path)))
+        log(tag, "apply_build_options", f"{app}: copied {rel}")
+    if "opt_level" in opts:
+        _patch_file(tag, os.path.join(dst, "UserConfig.cmake"),
+                    r"^set\(USER_COMPILE_OPTIMIZATION_LEVEL\s+[^)]*\)",
+                    f"set(USER_COMPILE_OPTIMIZATION_LEVEL {opts['opt_level']})", "opt_level")
+        log(tag, "apply_build_options", f"{app}: optimization {opts['opt_level']}")
+    if "stack_size" in opts:
+        _patch_file(tag, os.path.join(dst, "lscript.ld"),
+                    r"^(_STACK_SIZE\s*=\s*DEFINED\(_STACK_SIZE\)\s*\?\s*_STACK_SIZE\s*:\s*)0x[0-9A-Fa-f]+;",
+                    rf"\g<1>{opts['stack_size']:#x};", "stack_size")
+        log(tag, "apply_build_options", f"{app}: stack {opts['stack_size']:#x}")
+    if opts.get("defines"):
+        defs = "\n".join(f'"{d}"' for d in opts["defines"])
+        _patch_file(tag, os.path.join(dst, "UserConfig.cmake"),
+                    r'^set\(USER_COMPILE_DEFINITIONS\s*\n""\s*\n\)',
+                    "set(USER_COMPILE_DEFINITIONS\n" + defs.replace("\\", "\\\\") + "\n)",
+                    "defines")
+        log(tag, "apply_build_options", f"{app}: defines {' '.join(opts['defines'])}")

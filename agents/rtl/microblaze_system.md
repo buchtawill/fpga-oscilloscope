@@ -1,7 +1,7 @@
 ---
 title: MicroBlaze System
 area: rtl
-updated: 2026-11-29 19:28 UTC
+updated: 2026-11-30 05:20 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, fpga/oscope_main/oscope_main_proj/oscope_main_proj.runs/impl_1/, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd]
 ---
 # MicroBlaze system (`design_1`)
@@ -13,9 +13,9 @@ All AXI runs on MIG `ui_clk` (87.504375 MHz) except the VDMA (148.5 MHz pixel cl
 |---|---|---|
 | `microblaze_0` | MicroBlaze V (`microblaze_riscv` 1.0), FPU, 8 KB D$ (write-through) / 4 KB I$ | one external interrupt input (see below) |
 | `microblaze_0_local_memory` | LMB BRAM 16 KB | 0x0000_0000 (I + D) |
-| `mdm_1` | `mdm_riscv` 1.0 | xsdb target `RISC-V` → `Hart #0` |
+| `mdm_1` | `mdm_riscv` 1.0; **C_DBG_MEM_ACCESS 1** (`M_AXI` → `axi_smc_mem` S04, address space `mdm_1/Data` = DDR only); C_DBG_REG_ACCESS **0** (setting it removes JTAG debug, see [Build flow](build_flow.md); reverted 2026-11-30 04:53 UTC) | xsdb target `RISC-V` → `Hart #0` |
 | `mig_7series_0` | MIG 7-series, see [DDR3](../pcb/ddr3_layout.md) | 0x8000_0000, 256 MB |
-| `axi_smc_mem` | SmartConnect, S00 DC, S01 IC, S02 VDMA MM2S (148.5 MHz, aclk1), S03 DMA S2MM → MIG; NUM_CLKS 2 (2026-11-29 18:46 UTC) | |
+| `axi_smc_mem` | SmartConnect, S00 DC, S01 IC, S02 VDMA MM2S (148.5 MHz, aclk1), S03 DMA S2MM, S04 MDM debug memory access → MIG; NUM_CLKS 2 (2026-11-29 18:46 UTC) | |
 | `axi_periph` | AXI Interconnect 2.1 (min area), M_AXI_DP → M00..M05 | |
 | `axi_uartlite_0` | UART Lite 115200 | 0x4060_0000 |
 | `axi_seven_seg_v1_0_0` | module ref `seven_seg`, see [custom IP](custom_ip.md) | 0x0000_4000 |
@@ -95,3 +95,9 @@ Store-and-forward FIFO depth = next power of 2 of (addr pipe depth 4 + 2) x max 
 burst 16 gives 128 beats, burst 256 gives 2048 beats. It only smooths AXI write latency. In
 simple (direct register) mode TREADY stays low between transfers until SW programs the next
 LENGTH, so it cannot absorb a non-stoppable ADC stream across transfers.
+
+Routed (2026-11-30 04:29 UTC, + MDM debug memory/register access): WNS +0.190 ns, WHS +0.012 ns, 20,951 LUT (64.3%), 30 BRAM tiles.
+
+Routed (2026-11-30 05:00 UTC, MDM: debug memory access ON, register access OFF, BSCANE2 = 1): WNS +0.312 ns, 21,849 LUT (67.0%), 30 BRAM tiles.
+
+Routed (2026-11-30 05:20 UTC, VDMA burst 256 + 128-bit memory side, line buffer 512, stream 24-bit; for DDR contention from CPU drawing): WNS +0.116 ns, 21,971 LUT (67.4%), 37 BRAM tiles (+7: datamover FIFO for long bursts, not the line buffer).

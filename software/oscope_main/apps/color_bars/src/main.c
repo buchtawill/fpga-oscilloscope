@@ -74,6 +74,17 @@ typedef struct {
 #define SEG_FAIL        0xFA11U   /* "FA11": VDMA setup failed */
 
 /*
+ * Loader handshake (scripts/load_image.tcl, `make run APP=color_bar_image`): a mailbox word in
+ * DDR, because the JTAG loader may only reach DDR (MDM AXI master maps DDR only), not peripherals.
+ * 0x80FF_FF00 is above the program/stack/heap (start of DDR) and below the framebuffer.
+ *   +0x00  status: 0 = booting, MBOX_READY = bars drawn + VDMA running, MBOX_FAIL = VDMA failed
+ *   +0x10  scratch word used by the loader to probe memory access (the app never touches it)
+ */
+#define MBOX_ADDR       0x80FFFF00U
+#define MBOX_READY      0xC01BF00DU
+#define MBOX_FAIL       0xC01BFA11U
+
+/*
  * PIXEL PACKING - the ONLY place that decides the byte order of a pixel.
  * The R/G/B lane order of the board's 24-bit DAC bus is not verified.
  * Default: memory bytes are B,G,R (byte0 = blue, byte1 = green, byte2 = red).
@@ -261,6 +272,7 @@ int main(void)
 	u32 sr, last_sr;
 
 	Xil_Out32(SEVEN_SEG_ADDR, SEG_BOOT);   /* first: boot proof without UART */
+	Xil_Out32(MBOX_ADDR, 0);               /* loader handshake: booting (clears a stale READY) */
 	INFO("1080p colour bars starting (7-seg %04x)", SEG_BOOT);
 
 	fill_frame();
@@ -270,6 +282,7 @@ int main(void)
 	if (start_vdma(&vdma) != XST_SUCCESS) {
 		ERROR("VDMA start failed");
 		Xil_Out32(SEVEN_SEG_ADDR, SEG_FAIL);
+		Xil_Out32(MBOX_ADDR, MBOX_FAIL);
 		while (1)
 			;
 	}
@@ -283,6 +296,12 @@ int main(void)
 		INFO("VDMA running, colour bars should be on the display");
 	vdma_regs_print();
 	vid_dbg_print("after VDMA start");
+
+	/* D-cache is write-through, so this store reaches DDR; the flush is belt and braces. */
+	Xil_Out32(MBOX_ADDR, (last_sr & (XAXIVDMA_SR_HALTED_MASK | XAXIVDMA_SR_ERR_ALL_MASK)) ?
+		  MBOX_FAIL : MBOX_READY);
+	Xil_DCacheFlushRange((UINTPTR)MBOX_ADDR, 4);
+	INFO("loader mailbox 0x%08x = 0x%08x", (u32)MBOX_ADDR, Xil_In32(MBOX_ADDR));
 
 	/* Every 2 s: video-output status, plus the VDMA status register if it changed. */
 	while (1) {
