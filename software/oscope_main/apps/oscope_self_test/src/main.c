@@ -8,6 +8,7 @@
  * Architecture, register settings, DDR map, timing budget: agents/sw/oscope_self_test.md.
  * Print format: INFO/WARN/ERROR [oscope_self_test::function] message.
  */
+#include <string.h>
 #include "xil_io.h"
 #include "xil_cache.h"
 #include "sleep.h"
@@ -39,6 +40,59 @@ static scope_stats_t stats;
 #if !APP_DRAW_ONLY   /* capture/DMA path: not built in the draw-only variant */
 static capture_info_t cap_info;
 static const uintptr_t rec_buf[2] = { DDR_REC_BASE_A, DDR_REC_BASE_B };
+#endif
+
+#if APP_LOCK_PROBE
+/*
+ * Lock probe: scope_ui_probe hook (and direct calls below) polls the vid_out lock bit, one AXI-lite
+ * read per call (~1 per trace column, ~1250 per record: that is the instrumentation cost). The
+ * position word (stage << 16 | col) is the previous poll point, so a loss is bracketed
+ * "between poll A and poll B". The first locked->unlocked transition per record is captured and
+ * logged after the record (UART inside the record would perturb it). Position word is
+ * SCOPE_HOT_DATA: in the LMB variant it adds no DDR store per column.
+ */
+static volatile uint32_t probe_pos SCOPE_HOT_DATA;
+static int      probe_prev_locked = -1;
+static int      probe_logged, probe_pending;
+static uint32_t probe_rec, probe_from, probe_to;
+static uint64_t probe_t_rec, probe_t_loss;
+static const char *const probe_stage_name[SCOPE_STAGE_COUNT] = {
+	"synth", "measure", "raster", "column", "panel", "idle",
+};
+
+static void lock_probe(uint32_t stage, uint32_t col)
+{
+	uint32_t prev = probe_pos;
+	int locked;
+
+	probe_pos = (stage << 16) | col;
+	if (stage == SCOPE_STAGE_SYNTH) {     /* start of a record */
+		probe_logged = 0;
+		probe_rec = stats.records + 1U;
+		probe_t_rec = systime_now();
+	}
+	locked = video_is_locked();
+	if (locked != probe_prev_locked) {
+		if (probe_prev_locked == 1 && !probe_logged) {
+			probe_logged = probe_pending = 1;
+			probe_from = prev;
+			probe_to = probe_pos;
+			probe_t_loss = systime_now();
+		}
+		probe_prev_locked = locked;
+	}
+}
+
+static void probe_flush(void)
+{
+	if (!probe_pending)
+		return;
+	probe_pending = 0;
+	WARN("record %u: lock lost between %s[%u] and %s[%u], %u us after record start",
+	     probe_rec, probe_stage_name[(probe_from >> 16) % SCOPE_STAGE_COUNT], probe_from & 0xFFFFU,
+	     probe_stage_name[(probe_to >> 16) % SCOPE_STAGE_COUNT], probe_to & 0xFFFFU,
+	     systime_ticks_to_us(probe_t_loss - probe_t_rec));
+}
 #endif
 
 static void seg(uint32_t code)
@@ -232,19 +286,24 @@ static const int16_t synth_period[125] = {
 /* Same work per record as process_record() minus parse/checks: measure + incremental draw. */
 static void synth_record(uint32_t phase)
 {
-	static uint16_t words[APP_RECORD_SAMPLES];
+	static uint16_t words[APP_RECORD_SAMPLES] SCOPE_HOT_DATA;
 	uint32_t i;
 
+	SCOPE_PROBE(SCOPE_STAGE_SYNTH, 0);
 	for (i = 0; i < APP_RECORD_SAMPLES; i++) {
 		int16_t code = synth_period[(i + phase) % 125U];   /* -256..256: fits 10-bit signed */
 		words[i] = (uint16_t)((uint16_t)code << 6);          /* unsigned shift: no UB */
 	}
 	stats.records++;
 	stats.last_seq = (uint16_t)stats.records;
+	SCOPE_PROBE(SCOPE_STAGE_MEASURE, 0);
 	measure_record(words, APP_RECORD_SAMPLES, (float)APP_SAMPLE_RATE_HZ, (int)APP_TRIG_HYST_CODES,
 		       &stats.meas);
 	stats.px_changed = scope_ui_trace_update(&ui, words, APP_RECORD_SAMPLES, APP_PRE_LEN);
 	video_lock_poll(stats.records);
+#if APP_LOCK_PROBE
+	probe_flush();
+#endif
 }
 #endif
 
@@ -283,6 +342,12 @@ int main(void)
 	int have_seq = 0;
 
 	seg(SEG_BOOT);   /* first: boot proof without UART */
+#if APP_HOT_IN_LMB
+	{   /* crt0 only zeroes .bss: clear the LMB section (.bss.lmb, lscript.ld) before first use */
+		extern char __lmb_bss_start[], __lmb_bss_end[];
+		memset(__lmb_bss_start, 0, (size_t)(__lmb_bss_end - __lmb_bss_start));
+	}
+#endif
 	INFO("full-datapath self test starting (7-seg %04x), CPU %u Hz", SEG_BOOT, (u32)HW_CPU_HZ);
 	systime_init();
 #if APP_DDR_STRESS
@@ -305,6 +370,8 @@ int main(void)
 	video_print_status("after VDMA start");
 
 #if APP_DRAW_ONLY
+	INFO("diagnostics: lock_probe=%u no_fb_writes=%u hot_in_lmb=%u", APP_LOCK_PROBE,
+	     APP_NO_FB_WRITES, APP_HOT_IN_LMB);
 	INFO("DRAW-ONLY variant: no ad9215_capture / DMA; synthetic sine records at %u/s, phase step %u",
 	     APP_DRAW_ONLY_RATE_HZ, APP_DRAW_ONLY_PHASE_STEP);
 	(void)cap_cfg; (void)cur; (void)last_seq; (void)have_seq;
@@ -327,6 +394,9 @@ int main(void)
 	     APP_RECORD_SAMPLES, REC_BYTES(APP_RECORD_SAMPLES), (u32)rec_buf[0], (u32)rec_buf[1]);
 #endif
 
+#if APP_LOCK_PROBE
+	scope_ui_probe = lock_probe;
+#endif
 	tk_panel = systime_us_to_ticks(APP_PANEL_PERIOD_MS * 1000U);
 	tk_report = systime_us_to_ticks(APP_REPORT_PERIOD_MS * 1000U);
 	tk_win = systime_us_to_ticks(APP_RATE_WINDOW_MS * 1000U);
@@ -398,6 +468,10 @@ int main(void)
 		}
 #endif
 
+#if APP_LOCK_PROBE
+		SCOPE_PROBE(SCOPE_STAGE_IDLE, 0);
+		probe_flush();
+#endif
 		video_lock_poll(stats.records);
 
 		/* Housekeeping: rate window, panel, UART report. */
@@ -409,7 +483,7 @@ int main(void)
 		}
 		if (t - t_panel >= tk_panel) {
 			stats.uptime_s = systime_ticks_to_ms(t - t_start) / 1000U;
-#if !APP_NO_DRAW
+#if !APP_NO_DRAW && !APP_NO_FB_WRITES
 			scope_ui_panel_update(&ui, &stats);
 #endif
 			t_panel = t;

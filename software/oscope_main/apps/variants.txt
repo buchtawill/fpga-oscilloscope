@@ -5,3 +5,6 @@ oscope_self_test_draw_only  oscope_self_test  APP_DRAW_ONLY=1
 oscope_self_test_no_draw  oscope_self_test  APP_NO_DRAW=1
 oscope_self_test_draw_slow  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U
 oscope_self_test_ddr_stress  oscope_self_test  APP_DDR_STRESS=1
+oscope_self_test_draw_slow_probe  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1
+oscope_self_test_draw_slow_nofb  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_NO_FB_WRITES=1
+oscope_self_test_draw_slow_lmb  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_HOT_IN_LMB=1

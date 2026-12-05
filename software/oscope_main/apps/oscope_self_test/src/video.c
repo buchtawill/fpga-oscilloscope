@@ -166,6 +166,11 @@ void video_lock_poll(uint32_t ctx)
 	}
 }
 
+int video_is_locked(void)
+{
+	return (int)(Xil_In32(VID_GPIO_FLAGS) & 1U);
+}
+
 void video_lock_counts(uint32_t *lost, uint32_t *regained)
 {
 	*lost = lock_lost;

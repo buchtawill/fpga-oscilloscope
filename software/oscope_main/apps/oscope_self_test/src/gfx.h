@@ -7,6 +7,7 @@
 #define GFX_H
 
 #include <stdint.h>
+#include "app_config.h"
 
 typedef struct {
 	uint8_t *base;    /* pixel (0, 0) */
@@ -46,6 +47,17 @@ static inline void gfx_put_px(uint8_t *p, gfx_color_t c)
 typedef uint16_t __attribute__((may_alias)) gfx_u16a;
 typedef uint32_t __attribute__((may_alias)) gfx_u32a;
 
+/*
+ * Trace-path pixel store (erase / paint of the trace per record; init-time drawing keeps using
+ * gfx_put_px2). Diagnostic build APP_NO_FB_WRITES: no store at all, but an empty volatile asm
+ * consumes address and colour, so the compiler still computes both and keeps every loop as is.
+ */
+#if APP_NO_FB_WRITES
+#define GFX_TRACE_PX2(p, c) __asm__ volatile("" : : "r"(p), "r"(c))
+#else
+#define GFX_TRACE_PX2(p, c) gfx_put_px2((p), (c))
+#endif
+
 /* gfx_put_px with 2 stores instead of 3 (little-endian CPU; halfword stores must be aligned). */
 static inline void gfx_put_px2(uint8_t *p, gfx_color_t c)
 {
@@ -64,6 +76,7 @@ void gfx_write_bytes(uint8_t *dst, const uint8_t *src, int n);
 void gfx_pixel(const gfx_surface_t *s, int x, int y, gfx_color_t c);
 void gfx_hline(const gfx_surface_t *s, int x0, int x1, int y, gfx_color_t c);   /* inclusive */
 void gfx_vline(const gfx_surface_t *s, int x, int y0, int y1, gfx_color_t c);   /* inclusive */
+void gfx_vline_trace(const gfx_surface_t *s, int x, int y0, int y1, gfx_color_t c); /* GFX_TRACE_PX2 */
 void gfx_fill_rect(const gfx_surface_t *s, int x, int y, int w, int h, gfx_color_t c);
 void gfx_rect(const gfx_surface_t *s, int x, int y, int w, int h, gfx_color_t c); /* 1 px outline */
 void gfx_line(const gfx_surface_t *s, int x0, int y0, int x1, int y1, gfx_color_t c);

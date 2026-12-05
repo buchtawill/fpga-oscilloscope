@@ -38,7 +38,8 @@ void gfx_hline(const gfx_surface_t *s, int x0, int x1, int y, gfx_color_t c)
 		gfx_put_px(p, c);
 }
 
-void gfx_vline(const gfx_surface_t *s, int x, int y0, int y1, gfx_color_t c)
+static inline __attribute__((always_inline))
+void vline_impl(const gfx_surface_t *s, int x, int y0, int y1, gfx_color_t c, int trace)
 {
 	uint8_t *p;
 	int y;
@@ -49,8 +50,22 @@ void gfx_vline(const gfx_surface_t *s, int x, int y0, int y1, gfx_color_t c)
 	y0 = imax(y0, 0);
 	y1 = imin(y1, s->h - 1);
 	p = gfx_px(s, x, y0);
-	for (y = y0; y <= y1; y++, p += s->stride)
-		gfx_put_px2(p, c);
+	for (y = y0; y <= y1; y++, p += s->stride) {
+		if (trace)
+			GFX_TRACE_PX2(p, c);
+		else
+			gfx_put_px2(p, c);
+	}
+}
+
+void gfx_vline(const gfx_surface_t *s, int x, int y0, int y1, gfx_color_t c)
+{
+	vline_impl(s, x, y0, y1, c, 0);
+}
+
+void gfx_vline_trace(const gfx_surface_t *s, int x, int y0, int y1, gfx_color_t c)
+{
+	vline_impl(s, x, y0, y1, c, 1);
 }
 
 void gfx_fill_rect(const gfx_surface_t *s, int x, int y, int w, int h, gfx_color_t c)

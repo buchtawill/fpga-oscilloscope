@@ -1,7 +1,7 @@
 ---
 title: oscope_self_test app (architecture)
 area: sw
-updated: 2026-12-05 18:16 UTC
+updated: 2026-12-05 19:38 UTC
 sources: [software/oscope_main/apps/oscope_self_test/, software/oscope_main/scripts/vitis_common.py, fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_readout.sv, fpga/oscope_main/src/bd/system_bd.tcl]
 ---
 # `oscope_self_test`: full-datapath self test with a scope screen
@@ -274,3 +274,37 @@ Reading the narrow results:
 - `relock=never` -> vid_out stuck after a loss.
 Limits: lock is polled over GPIO every 64 ops (lowers the rate equally everywhere) and cannot see
 single-cycle underflow pulses.
+
+## Lock-loss localisation variants (built 2026-12-05 19:38 UTC, not on HW)
+All three are `APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U` (draw_slow) plus `APP_LOCK_PROBE=1` (so the loss is logged
+in all of them). Why: on HW draw_slow loses lock exactly once per drawn record (see [status](../status.md)) while the
+DDR stress test with the same store patterns never does; hypothesis: the per-record CPU *data* traffic in DDR
+(span tables ~10 KB > the 8 KB write-through D-cache, 1250-sample synth buffer, stack) interleaved with fb stores
+starves a VDMA line.
+- **`APP_LOCK_PROBE`** (`..._draw_slow_probe`): `scope_ui_probe` hook (set by main, NULL/absent on host, `SCOPE_PROBE`
+  macro empty without the define) polls the vid_out lock bit (`video_is_locked()`, one axi_gpio_vid CH2 read) at
+  start of synth, measure, rasterize, **after every trace column**, panel (start + each row) and each idle loop pass.
+  Cost ~1 AXI-lite read per column (~1250/record), so the record takes longer than in plain draw_slow. The first
+  locked->unlocked transition per record is logged after the record as
+  `WARN record N: lock lost between <stage>[col] and <stage>[col], X us after record start` (the loss happened
+  between those two polls; `column[c]` = column c just finished; `raster[0]` -> first column covers rasterize).
+  The existing `video_lock_poll` lost / re-locked lines stay (<= 2 lines per record). The position word is also a
+  volatile global (`probe_pos`) for a debugger.
+- **`APP_NO_FB_WRITES`** (`..._draw_slow_nofb`): per-record work identical (synth fill, measure, rasterize, per-column
+  diff loop incl. `plot_color` and address computation) but the trace erase/paint pixel store `GFX_TRACE_PX2`
+  (used by `erase_vspan` and `gfx_vline_trace`) is an empty `asm volatile` consuming address + colour: no store
+  instruction exists in that code (objdump of `span_minus.part.0`, `gfx_vline_trace`: no `sb/sh/sw` except
+  sp-relative spills; loops and the per-column probe `jalr` still present, checked 2026-12-05 19:38 UTC). Initial
+  draw unchanged; no panel updates in the loop.
+- **`APP_HOT_IN_LMB`** (`..._draw_slow_lmb`): `SCOPE_HOT_DATA` = `section(".bss.lmb")` puts the span tables
+  (`hot_span` 4 x 2502 B), `hot_col_flags` / `hot_row_flags` (1251 / 1001 B) of scope_ui.c, the synth `words[]`
+  (2500 B) and `probe_pos` in the LMB BRAM (`scope_ui_t` now holds pointers to them; static, one instance, same in all
+  builds). Main zeroes `__lmb_bss_start..end` first (crt0 only zeroes `.bss`). LMB use: **0x3AB0 = 15,024 B of 16,384**
+  (`.lmb_bss` at 0x0, first 0x100 B kept empty so no object has address 0; 14,768 B data; 1,360 B free); nothing else
+  lives in the LMB (no code, the stock linker script maps everything to DDR). **Stack (16 KB) stays in DDR** (does
+  not fit), as do `stats`, the `scope_ui_t` struct itself (cfg, surfaces, panel shadow ~1.2 KB), `.data`/`.bss` rest and
+  code: the remaining DDR traffic is stack spills, those fields, instruction fetch and the fb stores.
+Run order and reading: probe (where in a record), nofb (still loses -> data traffic, not fb stores), lmb (holds lock
+while probe loses -> hot data in DDR is the cause; fix = hot data/stack in LMB or a write-back D-cache with the fb
+uncached; still loses -> hypothesis wrong, ILA next). Caveat: the probe's per-column reads add AXI-lite traffic and
+time in all three.

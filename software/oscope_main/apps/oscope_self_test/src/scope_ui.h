@@ -10,6 +10,32 @@
 #include "measure.h"
 #include "app_config.h"
 
+/*
+ * Hot per-record data (span tables, flag tables, synth buffer): SCOPE_HOT_DATA puts a static in
+ * the LMB BRAM (section .bss.lmb, zeroed by main) when APP_HOT_IN_LMB, else it is plain .bss (DDR).
+ * Empty on the host.
+ */
+#if APP_HOT_IN_LMB
+#define SCOPE_HOT_DATA __attribute__((section(".bss.lmb"), aligned(4)))
+#else
+#define SCOPE_HOT_DATA
+#endif
+
+/*
+ * Lock probe (APP_LOCK_PROBE): scope_ui_probe, set by main (NULL on the host), is called at the start
+ * of each stage and after every trace column (col = column just finished; panel: rows finished).
+ * Each call costs one AXI-lite read in main's hook. SCOPE_PROBE is empty without APP_LOCK_PROBE.
+ */
+enum { SCOPE_STAGE_SYNTH, SCOPE_STAGE_MEASURE, SCOPE_STAGE_RASTER, SCOPE_STAGE_COLUMN,
+       SCOPE_STAGE_PANEL, SCOPE_STAGE_IDLE, SCOPE_STAGE_COUNT };
+#if APP_LOCK_PROBE
+extern void (*scope_ui_probe)(uint32_t stage, uint32_t col);
+#define SCOPE_PROBE(stage, col) \
+	do { if (scope_ui_probe) scope_ui_probe((uint32_t)(stage), (uint32_t)(col)); } while (0)
+#else
+#define SCOPE_PROBE(stage, col) ((void)0)
+#endif
+
 /* ---- layout (1920 x 1080) ---- */
 #define SCOPE_DIV_PX       125
 #define SCOPE_PLOT_X       40                                  /* left frame line */
@@ -73,12 +99,12 @@ typedef struct {
 	scope_ui_cfg_t cfg;
 	int32_t px_per_sample_q16, px_per_code_q16;
 	int     cx, cy;                         /* centre (trigger column, 0 V row) */
-	int16_t span_a_lo[SCOPE_PLOT_W], span_a_hi[SCOPE_PLOT_W];
-	int16_t span_b_lo[SCOPE_PLOT_W], span_b_hi[SCOPE_PLOT_W];
+	/* Span tables (ping-pong; storage: static SCOPE_HOT_DATA arrays in scope_ui.c, so one
+	 * scope_ui_t per program). */
 	int16_t *old_lo, *old_hi, *new_lo, *new_hi;
 	/* Graticule flags per plot column / row (PF_* in scope_ui.c): the plot background is
-	 * computed from these instead of being read back from the bg copy in DDR. */
-	uint8_t col_flags[SCOPE_PLOT_W], row_flags[SCOPE_PLOT_H];
+	 * computed from these instead of being read back from the bg copy in DDR. Same storage. */
+	uint8_t *col_flags, *row_flags;
 	char    shadow[SCOPE_PANEL_ROWS][SCOPE_PANEL_COLS];
 	gfx_color_t shadow_fg[SCOPE_PANEL_ROWS];
 } scope_ui_t;

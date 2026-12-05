@@ -53,6 +53,21 @@ APP_BUILD_OPTIONS = {
 }
 
 
+# Added to the component's lscript.ld by variants that define APP_HOT_IN_LMB=1: a bss-style output
+# section in the 16 KB LMB BRAM (lmb_bram_0 at 0x0) for statics tagged section(".bss.lmb")
+# (SCOPE_HOT_DATA). It must come before .bss, whose *(.bss.*) would otherwise take them. The first
+# 0x100 bytes stay unused (no object at address 0 = NULL). crt0 does not zero it: main does.
+LMB_BSS_SECTION = """.lmb_bss (NOLOAD) : {
+   . = 0x100;
+   __lmb_bss_start = .;
+   *(.bss.lmb)
+   . = ALIGN(4);
+   __lmb_bss_end = .;
+} > lmb_bram_0
+
+"""
+
+
 def log(tag, func, msg, level="INFO"):
     print(f"{level} [{tag}::{func}] {msg}", flush=True)
 
@@ -186,6 +201,10 @@ def apply_build_options(tag, app, dst):
                     r"^(_STACK_SIZE\s*=\s*DEFINED\(_STACK_SIZE\)\s*\?\s*_STACK_SIZE\s*:\s*)0x[0-9A-Fa-f]+;",
                     rf"\g<1>{opts['stack_size']:#x};", "stack_size")
         log(tag, "apply_build_options", f"{app}: stack {opts['stack_size']:#x}")
+    if "APP_HOT_IN_LMB=1" in opts.get("defines", []):
+        _patch_file(tag, os.path.join(dst, "lscript.ld"), r"^(\.bss \(NOLOAD\) : \{)",
+                    LMB_BSS_SECTION.replace("\\", "\\\\") + r"\g<1>", "lmb_bss section")
+        log(tag, "apply_build_options", f"{app}: .lmb_bss section added to lscript.ld")
     if opts.get("defines"):
         defs = "\n".join(f'"{d}"' for d in opts["defines"])
         _patch_file(tag, os.path.join(dst, "UserConfig.cmake"),

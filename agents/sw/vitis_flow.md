@@ -1,7 +1,7 @@
 ---
 title: Vitis flow (oscope_main)
 area: sw
-updated: 2026-12-05 18:09 UTC
+updated: 2026-12-05 19:38 UTC
 sources: [software/oscope_main/Makefile, software/oscope_main/scripts/, software/oscope_main/apps/, tools/img_to_header.py]
 ---
 # Vitis flow (`software/oscope_main`)
@@ -100,6 +100,12 @@ list of variants, read by the Makefile (app list + source deps) and `scripts/vit
 - `oscope_self_test_ddr_stress` = `APP_DDR_STRESS=1`: grey framebuffer + CPU DDR access phases (bank 0 vs
   bank 3, seq/col, W/R) to find what breaks vid_out lock; see [oscope_self_test](oscope_self_test.md).
   Built 2026-12-05 18:09 UTC, not on HW.
+- `oscope_self_test_draw_slow_probe` (`APP_LOCK_PROBE=1`), `..._draw_slow_nofb` (`+ APP_NO_FB_WRITES=1`),
+  `..._draw_slow_lmb` (`+ APP_HOT_IN_LMB=1`; all with `APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U`): lock-loss
+  localisation, see [oscope_self_test](oscope_self_test.md). The lmb variant needs a per-variant lscript patch:
+  `apply_build_options` in `scripts/vitis_common.py` inserts an `.lmb_bss (NOLOAD)` output section in `lmb_bram_0`
+  (before `.bss`) when the variant's defines contain `APP_HOT_IN_LMB=1`. Built 2026-12-05 19:38 UTC, not on HW.
+  Editing `vitis_common.py` makes `make` recreate the whole platform + workspace (~minutes).
 
 ## Legacy apps
 `software/oscope_*` (outside `oscope_main/`) target the archived `fpga/archive` designs

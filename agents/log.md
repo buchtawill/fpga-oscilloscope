@@ -318,3 +318,8 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Request: HW showed all 32-bit/read stress phases keep lock, but drawing (sb/sh stores) does not; test narrow stores.
 - Why: write-through D-cache makes each sb/sh a single-beat narrow AXI write through SmartConnect into a MIG with NARROW_BURST=0.
 - Did: stress.c now 20 phases (W8/W16 col+seq, PX3 = old 3x sb, PX2 = gfx_put_px2, BANK3 W8/W16 first; ref phase by flag); objdump shows exact sb/sh. 3 variants build, 0 app warnings, host test passes; not on HW.
+
+## [2026-12-05 19:38 UTC] build | lock-loss localisation variants (probe / nofb / lmb)
+- Request: find where in a draw_slow record vid_out loses lock and whether DDR data traffic (not fb stores) is the cause.
+- Why: draw_slow loses lock once per record, but the same store patterns in the stress test never do.
+- Did: APP_LOCK_PROBE (per-column lock poll hook), APP_NO_FB_WRITES (GFX_TRACE_PX2 = empty asm), APP_HOT_IN_LMB (span/flag tables + synth buffer in LMB via .bss.lmb; lscript patch in vitis_common.py); 3 variants + 5 existing build, 0 app warnings, host test passes; LMB 15,024/16,384 B, stack stays DDR; not on HW.

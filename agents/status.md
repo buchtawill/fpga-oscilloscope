@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 19:22 UTC
+updated: 2026-12-05 19:46 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -73,6 +73,12 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
     raw CPU transaction rate cause the drawing failures. Not covered: byte/halfword stores (`sb`/`sh`, used by
     drawing) and the real drawing code path. Also: the "all three failed" report had no logs, so the
     failure mode itself (lock loss vs. something else) is unconfirmed.
+  - **ROOT CAUSE LOCATED (2026-12-05 19:44 UTC, HW, logs/slow_{probe,nofb,lmb}.log):** `draw_slow_probe` and
+    `draw_slow_nofb` (NO framebuffer writes) both lose lock once per record **inside `rasterize()`** (between raster[0]
+    and column[0], ~4 ms after record start); `draw_slow_lmb` (span/flag tables + synth words in LMB BRAM, stack still
+    DDR) holds lock: lost=0 over 24+ records. So the CPU's load/store mix on its own data in DDR (span tables,
+    write-through D-cache) starves a VDMA line; framebuffer writes are not needed. Mechanism (why a single in-order CPU
+    can starve the VDMA) still unexplained. Fix direction: hot data (+ stack) in LMB (enlarge LMB), then full app.
   - **HW logs with diagnostics (2026-12-05 19:19 UTC, user: ~/draw_only.log, ~/draw_only_slow.log, ~/ddr_stress.log):**
     - stress test, 20 phases incl. sb/sh/PX3/PX2 column stores into the scanned fb at up to 7.6 M stores/s: lost=0 everywhere.
     - draw_only (53 rec/s): LOCK LOST at 740 ms on record 1, sticky `LOST_EOLLEAD` (stream EOL late vs VTG = starved line,
@@ -100,6 +106,14 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
 
 ## Next steps
 1. Self-test video (as of 2026-12-05 17:52 UTC), app-side, no HW rebuild:
+   -2. **Next (2026-12-05 19:38 UTC, built, 0 app warnings, not on HW):** localise the per-record lock loss. Run in order
+      (each `make run APP=<v>`, UART to a log): `oscope_self_test_draw_slow_probe` (per-column lock poll: WARN says
+      between which stage/column the lock dropped), `oscope_self_test_draw_slow_nofb` (all per-record work, no trace
+      stores), `oscope_self_test_draw_slow_lmb` (hot data in the LMB BRAM instead of DDR). Reading: **nofb loses lock**
+      -> the CPU's data traffic itself (not the fb writes) starves the VDMA; **lmb holds lock while probe loses** ->
+      confirmed, fix = hot data/stack in LMB (enlarge the LMB) or a write-back D-cache with the fb uncached; **lmb still
+      loses** -> hypothesis wrong (stack/code/fb stores remain in DDR), next step an ILA. See
+      [oscope_self_test](sw/oscope_self_test.md) *Lock-loss localisation variants*.
    -1. **Next (2026-12-05 18:16 UTC):** run the extended stress test (8 new narrow-store phases first, then the
       32-bit ones; 20 phases, one cycle = 120 s): `make run APP=oscope_self_test_ddr_stress`, capture UART with
       `screen -L -Logfile ~/ddr_stress.log /dev/ttyUSB1 115200`. Reading it: lock lost in W8/W16/PX phases but not
@@ -131,8 +145,10 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
    Later options: write-back D-cache + flushes; double buffering (tearing only); hardware trace
    layer in the video stream (removes per-record CPU pixel writes entirely).
 2. Then: ADC input (pattern 0) + AFE ranges + calibration replacing `CAL_VOLTS_PER_CODE`.
-3. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
+3. DAC AWG (not started): add the LTC2630 datasheet to `docs/`, confirm the [unverified numbers](pcb/dac_ltc2630.md), then build `dac_awg` DDS mode.
+4. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
 
 ## Pending decisions (owner: user, as of 2026-11-29 17:34 UTC)
 - Legacy test patterns 4-6 (redundant with 8-10; ~100 LUT).
+- DAC AWG ([plan](rtl/dac_awg_arch.md), as of 2026-12-05 19:34 UTC): DDS-first vs stream-first; DMA reuse; RTL synth for music.
 - Deleting `fpga/archive` and the legacy software apps (all in git; tag before deleting).

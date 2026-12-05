@@ -10,6 +10,15 @@
 #define SPAN_EMPTY_LO  INT16_MAX
 #define SPAN_EMPTY_HI  INT16_MIN
 
+/* Storage of the hot tables (one instance; see SCOPE_HOT_DATA): spans a lo/hi, b lo/hi. */
+static int16_t hot_span[4][SCOPE_PLOT_W] SCOPE_HOT_DATA;
+static uint8_t hot_col_flags[SCOPE_PLOT_W] SCOPE_HOT_DATA;
+static uint8_t hot_row_flags[SCOPE_PLOT_H] SCOPE_HOT_DATA;
+
+#if APP_LOCK_PROBE
+void (*scope_ui_probe)(uint32_t stage, uint32_t col);
+#endif
+
 static inline int imin(int a, int b) { return a < b ? a : b; }
 static inline int imax(int a, int b) { return a > b ? a : b; }
 
@@ -57,13 +66,15 @@ void scope_ui_init(scope_ui_t *ui, const gfx_surface_t *fb, const gfx_surface_t 
 	ui->px_per_sample_q16 = (int32_t)(pps * 65536.0f + 0.5f);
 	ui->px_per_code_q16 = (int32_t)(ppc * 65536.0f + 0.5f);
 
+	ui->col_flags = hot_col_flags;
+	ui->row_flags = hot_row_flags;
 	make_flags(ui->col_flags, SCOPE_PLOT_W);
 	make_flags(ui->row_flags, SCOPE_PLOT_H);
 
-	ui->old_lo = ui->span_a_lo;
-	ui->old_hi = ui->span_a_hi;
-	ui->new_lo = ui->span_b_lo;
-	ui->new_hi = ui->span_b_hi;
+	ui->old_lo = hot_span[0];
+	ui->old_hi = hot_span[1];
+	ui->new_lo = hot_span[2];
+	ui->new_hi = hot_span[3];
 	for (i = 0; i < SCOPE_PLOT_W; i++) {
 		ui->old_lo[i] = SPAN_EMPTY_LO;
 		ui->old_hi[i] = SPAN_EMPTY_HI;
@@ -324,7 +335,7 @@ static void erase_vspan(const scope_ui_t *ui, int x, int y0, int y1)
 	y1 = imin(y1, SCOPE_PLOT_Y + SCOPE_PLOT_H - 1);
 	p = gfx_px(&ui->fb, x, y0);
 	for (y = y0; y <= y1; y++, p += ui->fb.stride)
-		gfx_put_px2(p, plot_color(ui, X, y - SCOPE_PLOT_Y));
+		GFX_TRACE_PX2(p, plot_color(ui, X, y - SCOPE_PLOT_Y));
 }
 
 /* Restore (computed background) or paint the part of [a0, a1] that lies outside [b0, b1]. */
@@ -346,7 +357,7 @@ static uint32_t span_minus(const scope_ui_t *ui, int x, int a0, int a1, int b0, 
 		if (r0[i] > r1[i])
 			continue;
 		if (paint)
-			gfx_vline(&ui->fb, x, r0[i], r1[i], SCOPE_COL_TRACE);
+			gfx_vline_trace(&ui->fb, x, r0[i], r1[i], SCOPE_COL_TRACE);
 		else
 			erase_vspan(ui, x, r0[i], r1[i]);
 		px += (uint32_t)(r1[i] - r0[i] + 1);
@@ -361,16 +372,18 @@ uint32_t scope_ui_trace_update(scope_ui_t *ui, const uint16_t *words, uint32_t n
 	int16_t *t;
 	int c;
 
+	SCOPE_PROBE(SCOPE_STAGE_RASTER, 0);
 	rasterize(ui, words, n, trig_index);
 	for (c = 0; c < SCOPE_PLOT_W; c++) {
 		int o0 = ui->old_lo[c], o1 = ui->old_hi[c];
 		int n0 = ui->new_lo[c], n1 = ui->new_hi[c];
 		int x = SCOPE_PLOT_X + c;
 
-		if (o0 == n0 && o1 == n1)
-			continue;
-		px += span_minus(ui, x, o0, o1, n0, n1, 0);   /* erase old-only pixels */
-		px += span_minus(ui, x, n0, n1, o0, o1, 1);   /* paint new-only pixels */
+		if (o0 != n0 || o1 != n1) {
+			px += span_minus(ui, x, o0, o1, n0, n1, 0);   /* erase old-only pixels */
+			px += span_minus(ui, x, n0, n1, o0, o1, 1);   /* paint new-only pixels */
+		}
+		SCOPE_PROBE(SCOPE_STAGE_COLUMN, c);   /* column c done (also unchanged ones) */
 	}
 	t = ui->old_lo; ui->old_lo = ui->new_lo; ui->new_lo = t;
 	t = ui->old_hi; ui->old_hi = ui->new_hi; ui->new_hi = t;
@@ -402,6 +415,7 @@ static void panel_line(scope_ui_t *ui, int row, const char *str, gfx_color_t fg)
 		}
 	}
 	ui->shadow_fg[row] = fg;
+	SCOPE_PROBE(SCOPE_STAGE_PANEL, row + 1);
 }
 
 /* "<label padded to 9 columns><value>" */
@@ -446,6 +460,7 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 	fmt_t f;
 	int r = 0;
 
+	SCOPE_PROBE(SCOPE_STAGE_PANEL, 0);
 	panel_line(ui, r++, "FPGA OSCOPE  SELF TEST", SCOPE_COL_HEAD);
 	panel_line(ui, r++, "sine>DMA>DDR>CPU>VDMA>VGA", SCOPE_COL_DIM);
 	r++;

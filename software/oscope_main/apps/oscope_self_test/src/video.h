@@ -19,6 +19,8 @@ void video_print_status(const char *when);
  * lost / re-locked transitions (ctx = caller's record count, printed on loss). Polling cannot see
  * pulses shorter than the call interval: the sticky CH1 bits in video_print_status() can. */
 void video_lock_poll(uint32_t ctx);
+/* Raw lock bit: one axi_gpio_vid CH2 read (no logging, no state): 1 = locked. */
+int  video_is_locked(void);
 void video_lock_counts(uint32_t *lost, uint32_t *regained);
 /* VDMA MM2S status register (halted / errors). */
 unsigned video_mm2s_status(void);

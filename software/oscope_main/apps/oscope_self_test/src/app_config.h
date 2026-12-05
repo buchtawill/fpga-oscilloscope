@@ -38,6 +38,24 @@
 #else
 #define APP_NAME               "oscope_self_test"
 #endif
+/* Draw-only diagnostics (variants oscope_self_test_draw_slow_{probe,nofb,lmb}):
+ *  APP_LOCK_PROBE=1    poll vid_out lock (one axi_gpio_vid read) at every stage and after EVERY trace
+ *                      column of a record and log where in the record the lock is first lost.
+ *                      Instrumentation only; costs ~1 AXI-lite read per column.
+ *  APP_NO_FB_WRITES=1  the per-record trace erase/paint (GFX_TRACE_PX2) computes address + colour
+ *                      but does not store (no store instruction in that code at all); the initial
+ *                      draw is unchanged; no panel updates in the loop.
+ *  APP_HOT_IN_LMB=1    per-record hot data (span tables, flag tables, synth buffer, probe word) in
+ *                      the 16 KB LMB BRAM (section .bss.lmb, added to lscript.ld by vitis_common.py). */
+#ifndef APP_LOCK_PROBE
+#define APP_LOCK_PROBE 0
+#endif
+#ifndef APP_NO_FB_WRITES
+#define APP_NO_FB_WRITES 0
+#endif
+#ifndef APP_HOT_IN_LMB
+#define APP_HOT_IN_LMB 0
+#endif
 #ifndef APP_DRAW_ONLY_RATE_HZ  /* variants override it (e.g. draw_slow: 2U) */
 #define APP_DRAW_ONLY_RATE_HZ    100U  /* synthetic records/s (0 = as fast as drawing allows) */
 #endif

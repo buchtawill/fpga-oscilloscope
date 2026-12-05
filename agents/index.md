@@ -14,6 +14,7 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 - [DDR3 layout](pcb/ddr3_layout.md): MT41J128M16 x16, banks, MIG settings
 - [Power](pcb/power.md): ADP5052 PMIC, LDOs, DDR termination
 - [FPGA pinout & banks](pcb/fpga_pinout.md): XC7A50T-FTG256 bank usage, IO standards, pin files
+- [DAC output (LTC2630)](pcb/dac_ltc2630.md): U5 LTC2630-LZ12 + ADA4899 to the AOUT BNC, SPI pins, transfer function, power-on level
 - [Errata & lessons learned](pcb/errata.md): rev A issues and fixes for rev B
 
 ## RTL (`rtl/`)
@@ -24,6 +25,7 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 - [Legacy IP](rtl/legacy_ip.md): superseded adc_capture/afe_ctl, 2023 ip_repo, adc_bringup float math (reference only)
 - [ad9215_capture architecture](rtl/ad9215_capture_arch.md): datapath, HW/SW split, ring FSM, record header, register map, waveform generator, open questions
 - [ad9215_capture verification](rtl/ad9215_capture_verif.md): xsim SV testbench, test list, how to run, xsim bugs, open items
+- [DAC AWG architecture](rtl/dac_awg_arch.md): planned waveform generator: max update rate, HW/SW split, DDS vs DMA stream, music options
 - [Build flow](rtl/build_flow.md): oscope_main make targets, tooling (env, memory cap, logs), BD source control, Vivado known issues
 - [BD Tcl editing](rtl/bd_tcl_editing.md): worked example of a headless block-design edit script (module ref, monitor-mode AXIS tap, GPIO, interconnect, clock moves) + pitfalls
 

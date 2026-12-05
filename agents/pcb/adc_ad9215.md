@@ -1,7 +1,7 @@
 ---
 title: ADC (AD9215)
 area: pcb
-updated: 2026-11-30 04:59 UTC
+updated: 2026-12-05 19:34 UTC
 sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRUZ-65.lbr, fpga/archive/adc_bringup/src/hdl/adc_fsm.v, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # AD9215 ADC
@@ -31,7 +31,7 @@ sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRU
 | `MODE` | strapped | 470 ohm to GND / 1k to AVDD gives about 0.33 AVDD, so **offset binary, DCS enabled** (datasheet Table 9) |
 | `DRVDD` | +3V3 | |
 
-`LTC2630` (U5) drives `DACOUT` (the DAC-out BNC via IC600), not an AFE offset. There is no
+`LTC2630` (U5) drives `DACOUT` (the DAC-out BNC via IC600), not an AFE offset ([DAC output](dac_ltc2630.md)). There is no
 FPGA-controlled input offset.
 
 ## Datasheet numbers (`docs/ad9215.pdf`; recorded from the -65 grade column)

@@ -1,7 +1,7 @@
 ---
 title: Analog Front End
 area: pcb
-updated: 2026-11-29
+updated: 2026-12-05 19:34 UTC
 sources: [board/analog-sim/Simulation/front_end.asc, board/analog-sim/Simulation/attenuator.asc, board/analog-sim/Simulation/single-to-dif.asc, board/analog-sim/Attenuator.xlsx, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # Analog front end
@@ -18,7 +18,7 @@ single-ended to differential driver → [AD9215](adc_ad9215.md) differential inp
   [ad9215_capture](../rtl/ad9215_capture_arch.md).
 - **Op-amp:** ADA4899-1 (`board/eagle/lib`, datasheet in sources).
 - **Single-to-diff:** AD8132 (library `AD8132ARZ.lbr`), sim `single-to-dif.asc`.
-- **Offset/level DAC:** AD7392 / LTC2630 present in libraries.
+- **No offset DAC:** the LTC2630 (U5) drives the AOUT BNC, see [DAC output](dac_ltc2630.md).
 - **Reference:** AD1580 shunt reference.
 - **Summing / offset:** `Voltage_summing.asc`.
 
