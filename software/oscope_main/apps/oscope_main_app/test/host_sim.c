@@ -427,6 +427,27 @@ int main(int argc, char **argv)
 		write_ppm("out/screen_zero.ppm", fbmem);
 		st.zero_row[0] = NULL;
 	}
+	/* DAC row appears after the first panel draw (real mode + AWG): rows shift down by one. The
+	 * incremental redraw must equal a fresh draw of the same panel. */
+	{
+		static uint8_t fresh[sizeof(fbmem)];
+		st.dac_str = "sine 1.0 kHz 100%";
+		scope_ui_panel_update(&ui, &st);
+		memcpy(snap, fbmem, sizeof(snap));
+		write_ppm("out/screen_dac.ppm", fbmem);
+		{   /* fresh: panel area back to the background ... */
+			int y;
+			for (y = SCOPE_PANEL_Y; y < SCOPE_PANEL_Y + SCOPE_PANEL_H; y++)
+				memcpy(&fbmem[y * STRIDE + SCOPE_PANEL_X * (STRIDE / W)],
+				       &bgmem[y * STRIDE + SCOPE_PANEL_X * (STRIDE / W)],
+				       SCOPE_PANEL_W * (STRIDE / W));
+		}
+		memset(ui.shadow, 0, sizeof(ui.shadow));   /* ... and every panel cell redrawn */
+		scope_ui_panel_update(&ui, &st);
+		memcpy(fresh, fbmem, sizeof(fresh));
+		CHECK(!memcmp(snap, fresh, sizeof(fresh)), "panel shifted by the DAC row != fresh draw");
+		st.dac_str = NULL;
+	}
 
 	if (failures)
 		printf("ERROR [host_sim::main] %d check(s) failed\n", failures);

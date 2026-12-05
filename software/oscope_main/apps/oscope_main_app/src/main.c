@@ -438,6 +438,9 @@ static void synth_record(uint32_t phase)
 int main(void)
 {
 	const int src_adc = run_src_adc();   /* g_run_mode, patched by run_app.tcl (MODE=) */
+	/* HW trigger compares raw codes: shift the level by the zero cal so it sits at the shown level. */
+	const float zc = CAL_ZERO_CODES;
+	const int32_t trig_raw = APP_TRIG_LEVEL_CODES + (int32_t)(zc + (zc >= 0.0f ? 0.5f : -0.5f));
 	const capture_cfg_t cap_cfg = {
 		.src_adc = src_adc,
 		.afe_gain = cal_ranges[APP_AFE_RANGE].gain_ctl,
@@ -455,7 +458,7 @@ int main(void)
 		.decim_factor = APP_DECIM_FACTOR,
 		.pre_len = APP_PRE_LEN,
 		.post_len = APP_POST_LEN,
-		.trig_level_codes = APP_TRIG_LEVEL_CODES,
+		.trig_level_codes = trig_raw,
 		.trig_hyst_codes = APP_TRIG_HYST_CODES,
 		.trig_auto = APP_TRIG_AUTO,
 		.auto_timeout = APP_AUTO_TIMEOUT,
@@ -465,7 +468,7 @@ int main(void)
 		.decim_factor = APP_DECIM_FACTOR,
 		.time_per_div_ns = APP_TIME_PER_DIV_NS,
 		.volts_per_div = CAL_VOLTS_PER_DIV,
-		.trig_level_code = APP_TRIG_LEVEL_CODES,
+		.trig_level_code = trig_raw,
 		.src_adc = src_adc,
 		.afe_range = APP_AFE_RANGE,
 		.afe_label = cal_ranges[APP_AFE_RANGE].label,

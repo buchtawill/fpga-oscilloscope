@@ -68,6 +68,10 @@ static const float cal_zero_offset_codes[] = {
 #define CAL_TEST_VOLTS_PER_CODE  (2.0f / 512.0f)
 /* Volts per 10-bit ADC code (code = sample word >> 6, offset binary - 512). */
 #define CAL_VOLTS_PER_CODE  (run_src_adc() ? cal_ranges[APP_AFE_RANGE].volts_per_code : CAL_TEST_VOLTS_PER_CODE)
+/* Zero offset (ADC codes) of this range, subtracted from everything shown in volts (trace, measurements,
+ * trigger level text). Real mode only; APP_ZERO_APPLY_CAL=0 disables it. The HW trigger compares raw
+ * codes, so main.c programs APP_TRIG_LEVEL_CODES + round(CAL_ZERO_CODES). */
+#define CAL_ZERO_CODES      ((APP_ZERO_APPLY_CAL && run_src_adc()) ? cal_zero_offset_codes[APP_AFE_RANGE] : 0.0f)
 #define CAL_VOLTS_PER_DIV   (run_src_adc() ? cal_ranges[APP_AFE_RANGE].volts_per_div : APP_VOLTS_PER_DIV)
 
 #endif /* CALIB_H */

@@ -173,8 +173,9 @@
 #define APP_ADC_OFFSET_BIN 0
 #endif
 
-/* Calibration apps: subtract calib.h cal_zero_offset_codes[range] from the reported mean/min/max
- * (validates the zero calibration: shorted input -> ~0). 0 = report raw values (to re-measure). */
+/* Zero cal (real mode): subtract calib.h cal_zero_offset_codes[range] from the trace, the measured volts
+ * and the trigger level (main app), and from the reported mean/min/max (calibration apps: shorted input
+ * -> ~0). 0 = raw values (to re-measure). */
 #ifndef APP_ZERO_APPLY_CAL
 #define APP_ZERO_APPLY_CAL 1
 #endif

@@ -65,6 +65,7 @@ void scope_ui_init(scope_ui_t *ui, const gfx_surface_t *fb, const gfx_surface_t 
 	ppc = (float)SCOPE_DIV_PX / cfg->volts_per_div * CAL_VOLTS_PER_CODE;
 	ui->px_per_sample_q16 = (int32_t)(pps * 65536.0f + 0.5f);
 	ui->px_per_code_q16 = (int32_t)(ppc * 65536.0f + 0.5f);
+	ui->zero_q16 = (int32_t)(CAL_ZERO_CODES * (float)ui->px_per_code_q16);   /* zero cal, raw codes -> px */
 
 	ui->col_flags = hot_col_flags;
 	ui->row_flags = hot_row_flags;
@@ -88,7 +89,7 @@ void scope_ui_init(scope_ui_t *ui, const gfx_surface_t *fb, const gfx_surface_t 
 
 static int code_to_y(const scope_ui_t *ui, int code)
 {
-	int32_t dy = (int32_t)code * ui->px_per_code_q16;   /* |code| <= 2^15, q16 < 2^17 */
+	int32_t dy = (int32_t)code * ui->px_per_code_q16 - ui->zero_q16;   /* |code| <= 2^15, q16 < 2^17 */
 	return ui->cy - (int)((dy + (dy >= 0 ? 32768 : -32768)) / 65536);
 }
 
@@ -240,7 +241,7 @@ static void draw_bottom_labels(const scope_ui_t *ui)
 
 	fmt_init(&f, buf, sizeof(buf));
 	fmt_str(&f, "    T: CH1 rise ");
-	fmt_fixed(&f, (float)ui->cfg.trig_level_code * CAL_VOLTS_PER_CODE, 2, 0);
+	fmt_fixed(&f, ((float)ui->cfg.trig_level_code - CAL_ZERO_CODES) * CAL_VOLTS_PER_CODE, 2, 0);
 	fmt_str(&f, " V");
 	if (ui->cfg.trig_auto)
 		fmt_str(&f, " auto");
@@ -464,7 +465,7 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 	panel_line(ui, r++, cfg->src_adc ? "FPGA OSCOPE  REAL (ADC)" : "FPGA OSCOPE  SELF TEST", SCOPE_COL_HEAD);
 	panel_line(ui, r++, cfg->src_adc ? "ADC>DMA>DDR>CPU>VDMA>VGA" : "sine>DMA>DDR>CPU>VDMA>VGA",
 		   SCOPE_COL_DIM);
-	r++;
+	panel_line(ui, r++, "", SCOPE_COL_TEXT);   /* blank: clears rows a layout shift left behind */
 
 	panel_line(ui, r++, "SETTINGS", SCOPE_COL_HEAD);
 	label(&f, buf, sizeof(buf), "Source");
@@ -510,17 +511,17 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
 	label(&f, buf, sizeof(buf), "Trigger");
 	fmt_str(&f, "rise ");
-	fmt_fixed(&f, (float)cfg->trig_level_code * CAL_VOLTS_PER_CODE, 2, 0);
+	fmt_fixed(&f, ((float)cfg->trig_level_code - CAL_ZERO_CODES) * CAL_VOLTS_PER_CODE, 2, 0);
 	fmt_str(&f, cfg->trig_auto ? " V auto" : " V norm");
 	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
-	r++;
+	panel_line(ui, r++, "", SCOPE_COL_TEXT);   /* blank: clears rows a layout shift left behind */
 
 	if (st->zero_row[0]) {   /* calibration apps: 8 text rows + blank (32 panel rows in all) */
 		int i;
 		panel_line(ui, r++, st->zero_title ? st->zero_title : "ZERO LEVEL", SCOPE_COL_HEAD);
 		for (i = 0; i < SCOPE_ZERO_ROWS && st->zero_row[i]; i++)
 			panel_line(ui, r++, st->zero_row[i], i < 4 ? SCOPE_COL_TEXT : SCOPE_COL_DIM);
-		r++;
+		panel_line(ui, r++, "", SCOPE_COL_TEXT);   /* blank: clears rows a layout shift left behind */
 	} else {
 		panel_line(ui, r++, "MEASUREMENTS", SCOPE_COL_HEAD);
 		label(&f, buf, sizeof(buf), "Vpp");
@@ -544,18 +545,18 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 		fmt_str(&f, " V");
 		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
 		label(&f, buf, sizeof(buf), "Min/Max");
-		fmt_i32(&f, m->min_code, 0);
+		fmt_fixed(&f, m->vmin_v, 3, 0);
 		fmt_str(&f, " / ");
-		fmt_i32(&f, m->max_code, 0);
-		fmt_str(&f, " codes");
+		fmt_fixed(&f, m->vmax_v, 3, 0);
+		fmt_str(&f, " V");
 		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
 		label(&f, buf, sizeof(buf), "HW trl");
-		fmt_i32(&f, st->hw_min_code, 0);
+		fmt_fixed(&f, ((float)st->hw_min_code - CAL_ZERO_CODES) * CAL_VOLTS_PER_CODE, 3, 0);
 		fmt_str(&f, " / ");
-		fmt_i32(&f, st->hw_max_code, 0);
-		fmt_str(&f, " codes");
+		fmt_fixed(&f, ((float)st->hw_max_code - CAL_ZERO_CODES) * CAL_VOLTS_PER_CODE, 3, 0);
+		fmt_str(&f, " V");
 		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_DIM);
-		r++;
+		panel_line(ui, r++, "", SCOPE_COL_TEXT);   /* blank: clears rows a layout shift left behind */
 	}
 	panel_line(ui, r++, "ACQUISITION", SCOPE_COL_HEAD);
 	label(&f, buf, sizeof(buf), "wfm/s");
@@ -598,4 +599,6 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 	fmt_u32(&f, st->uptime_s, 0);
 	fmt_str(&f, " s");
 	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+	while (r < SCOPE_PANEL_ROWS)   /* clear rows below the last line (layout got shorter) */
+		panel_line(ui, r++, "", SCOPE_COL_TEXT);
 }

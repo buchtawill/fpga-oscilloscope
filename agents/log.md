@@ -432,3 +432,8 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Why: results had only been appended as bullets; status.md still listed the VGA lock loss and the ADC/DAC apps as open or "not on HW".
 - Did: status.md rewritten by section; video_pipeline (lock-loss root cause + LMB fix), oscope_main_app, vitis_flow (app list, LMB options, `${NOW}` placeholder fixed), analog_front_end, adc_ad9215, dac_ltc2630, errata, microblaze_system (LMB 64 KB, seven_seg now @ 0x0001_0000), dac_awg_arch, custom_ip, overview, index.
 - Findings: wiki said seven_seg @ 0x4000; system_bd.tcl has 0x0001_0000. Self-test / real-ADC / loopback validations are dated only by git commits (7640e87, a95814c, 91d76cb), no time recorded.
+
+## [2026-12-05 23:55 UTC] edit | oscope_main_app zero cal + panel fixes
+- Request: apply the range zero cal in the main app; min/max in volts; panel showed MEASUREMENTS / ACQUISITION twice.
+- Did: calib.h `CAL_ZERO_CODES` (real mode, APP_ZERO_APPLY_CAL) subtracted from the trace, measured volts and trigger text; HW trigger level = APP_TRIG_LEVEL_CODES + round(offset). Panel Min/Max and HW trl in volts.
+- Findings: blank panel rows were skipped (`r++`), so the DAC row appearing after the first draw shifted the layout and left stale headers / a second Uptime. Blank and trailing rows are now cleared; host_sim checks shifted panel == fresh draw (fails on the old code). Not yet run on HW.

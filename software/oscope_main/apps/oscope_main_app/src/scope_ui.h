@@ -109,6 +109,7 @@ typedef struct {
 	gfx_surface_t  fb, bg;
 	scope_ui_cfg_t cfg;
 	int32_t px_per_sample_q16, px_per_code_q16;
+	int32_t zero_q16;                 /* CAL_ZERO_CODES * px_per_code_q16 */
 	int     cx, cy;                         /* centre (trigger column, 0 V row) */
 	/* Span tables (ping-pong; storage: static SCOPE_HOT_DATA arrays in scope_ui.c, so one
 	 * scope_ui_t per program). */

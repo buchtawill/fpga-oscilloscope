@@ -32,10 +32,11 @@ void measure_record(const uint16_t *words, uint32_t n, float sample_rate_hz, int
 	m->min_code = (int16_t)mn;
 	m->max_code = (int16_t)mx;
 	m->mean_code = (float)sum / (float)n;
-	m->vmin_v = (float)mn * CAL_VOLTS_PER_CODE;
-	m->vmax_v = (float)mx * CAL_VOLTS_PER_CODE;
+	/* Volts are zero-corrected (CAL_ZERO_CODES); the *_code fields stay raw ADC codes. */
+	m->vmin_v = ((float)mn - CAL_ZERO_CODES) * CAL_VOLTS_PER_CODE;
+	m->vmax_v = ((float)mx - CAL_ZERO_CODES) * CAL_VOLTS_PER_CODE;
 	m->vpp_v = (float)(mx - mn) * CAL_VOLTS_PER_CODE;
-	m->mean_v = m->mean_code * CAL_VOLTS_PER_CODE;
+	m->mean_v = (m->mean_code - CAL_ZERO_CODES) * CAL_VOLTS_PER_CODE;
 
 	/* Rising crossings of the mid level, with hysteresis. Doubled integer levels avoid a
 	 * float compare per sample: 2c vs (mn + mx). */
