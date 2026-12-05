@@ -204,7 +204,10 @@ int main(int argc, char **argv)
 	gfx_surface_t fb, bg;
 	rec_t r;
 	uint32_t bytes0, bytes1, px;
-	double f_dds = 858993.0 * APP_F_ADC_HZ / 4294967296.0;
+	/* DDS output for APP_TEST_FREQ_HZ (same rounding as capture_phase_inc) */
+	double f_dds = floor((double)APP_TEST_FREQ_HZ * 4294967296.0 / APP_F_ADC_HZ + 0.5) *
+		       APP_F_ADC_HZ / 4294967296.0;
+	const double periods = f_dds * APP_RECORD_SAMPLES / fs;   /* on screen */
 
 	/* argv[2] = run mode (self_test | real), default self_test: the words run_app.tcl writes */
 	test_run_mode();
@@ -232,7 +235,8 @@ int main(int argc, char **argv)
 
 	bytes0 = make_record(recbuf[0], 7, f_dds, APP_TEST_P2P_CODES, fs, APP_PRE_LEN, APP_POST_LEN, 0.3);
 	bytes1 = make_record(recbuf[1], 8, f_dds, APP_TEST_P2P_CODES, fs, APP_PRE_LEN, APP_POST_LEN, 0.9);
-	CHECK(bytes0 == 2556, "record bytes %u, expected 2556", bytes0);
+	CHECK(bytes0 == REC_BYTES(APP_RECORD_SAMPLES), "record bytes %u, expected %u", bytes0,
+	      (unsigned)REC_BYTES(APP_RECORD_SAMPLES));
 
 	CHECK(record_parse(recbuf[0], bytes0, &r) == REC_OK, "parse");
 	CHECK(record_check_stats(&r) == REC_OK, "trailer stats");
@@ -251,8 +255,9 @@ int main(int argc, char **argv)
 	/* 512-code sine: 2 Vpp with the test-source calibration, 512 x V/code with the ADC range table */
 	CHECK(fabsf(st.meas.vpp_v - (float)APP_TEST_P2P_CODES * CAL_VOLTS_PER_CODE) <
 	      0.005f * (float)APP_TEST_P2P_CODES * CAL_VOLTS_PER_CODE, "vpp %f", st.meas.vpp_v);
-	CHECK(st.meas.freq_valid && fabs(st.meas.freq_hz - f_dds) < 2.0, "freq %f", st.meas.freq_hz);
-	CHECK(st.meas.n_rising == 9 || st.meas.n_rising == 10, "rising crossings %u", st.meas.n_rising);
+	CHECK(st.meas.freq_valid && fabs(st.meas.freq_hz - f_dds) < 2e-4 * f_dds, "freq %f", st.meas.freq_hz);
+	CHECK(fabs((double)st.meas.n_rising - periods) < 1.5, "rising crossings %u (periods %.2f)",
+	      st.meas.n_rising, periods);
 
 	gfx_surface_init(&fb, fbmem, W, H, STRIDE);
 	gfx_surface_init(&bg, bgmem, W, H, STRIDE);

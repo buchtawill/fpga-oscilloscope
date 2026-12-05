@@ -79,7 +79,7 @@
 /* ---- analog front end (ADC source only; ranges and V/code: calib.h, derivation:
  * agents/pcb/analog_front_end.md). APP_AFE_RANGE 0 = least sensitive (+-20 V full scale). ---- */
 #ifndef APP_AFE_RANGE
-#define APP_AFE_RANGE          0
+#define APP_AFE_RANGE          0   /* 40 Vpp full scale (/20 x1), 5 V/div */
 #endif
 #ifndef APP_AFE_50OHM          /* 1 = 50 ohm termination relay closed (max ~2.5 Vrms, see doc) */
 #define APP_AFE_50OHM          0
@@ -98,7 +98,11 @@
 
 /* ---- ad9215_capture test source (pattern 10 = table sine) ---- */
 #define APP_TEST_PATTERN       10U
+#if APP_DRAW_ONLY   /* draw-only diagnostics keep the original 10 kHz / 100 us/div picture */
 #define APP_TEST_FREQ_HZ       10000U     /* -> TEST_PHASE_INC = round(f * 2^32 / f_adc) */
+#else
+#define APP_TEST_FREQ_HZ       1000000U   /* 1 MHz: 50 samples/period at 50 MS/s */
+#endif
 #define APP_TEST_P2P_CODES     512U       /* "2 Vpp" through CAL_VOLTS_PER_CODE */
 #define APP_TEST_OFFSET_CODES  0          /* signed */
 /* Pattern cycle (full app): sine (10) -> square 50 % (8) -> triangle (9), APP_PATTERN_PERIOD_MS each.
@@ -127,18 +131,26 @@
 #endif
 
 /* ---- acquisition ---- */
+#if APP_DRAW_ONLY   /* original timebase: 1.25 MS/s, 100 us/div, 1250 samples */
 #define APP_DECIM_FACTOR       40U        /* sample mode: 50 MS/s / 40 = 1.25 MS/s */
-#define APP_SAMPLE_RATE_HZ     (APP_F_ADC_HZ / APP_DECIM_FACTOR)
 #define APP_PRE_LEN            625U       /* trigger sample index (screen centre) */
 #define APP_POST_LEN           625U       /* includes the trigger sample */
+#define APP_AUTO_TIMEOUT       12500U     /* samples: 10 ms at 1.25 MS/s */
+#define APP_TIME_PER_DIV_NS    100000U    /* 100 us/div */
+#else               /* 1 MHz signals: full rate, 2 us/div, 20 us screen = 1000 samples (1.25 px/sample) */
+#define APP_DECIM_FACTOR       1U         /* no decimation: 50 MS/s */
+#define APP_PRE_LEN            500U       /* trigger sample index (screen centre) */
+#define APP_POST_LEN           500U       /* includes the trigger sample */
+#define APP_AUTO_TIMEOUT       500000U    /* samples: 10 ms at 50 MS/s */
+#define APP_TIME_PER_DIV_NS    2000U      /* 2 us/div */
+#endif
+#define APP_SAMPLE_RATE_HZ     (APP_F_ADC_HZ / APP_DECIM_FACTOR)
 #define APP_RECORD_SAMPLES     (APP_PRE_LEN + APP_POST_LEN)
 #define APP_TRIG_LEVEL_CODES   0          /* signed, 0 = mid-scale */
 #define APP_TRIG_HYST_CODES    8U
 #define APP_TRIG_AUTO          1U         /* force a trigger after APP_AUTO_TIMEOUT samples */
-#define APP_AUTO_TIMEOUT       12500U     /* samples: 10 ms at 1.25 MS/s */
 
 /* ---- display scales ---- */
-#define APP_TIME_PER_DIV_NS    100000U    /* 100 us/div */
 #define APP_VOLTS_PER_DIV      1.0f       /* test source; ADC source: per range, CAL_VOLTS_PER_DIV */
 #define APP_DIVS_X             10U
 #define APP_DIVS_Y             8U

@@ -339,3 +339,12 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Why: HW showed the rev A AD9215 outputs two's complement (offset-binary decode read ~-507 codes at 0 V);
   the reset value should match the board so a fresh bitstream decodes correctly without SW setup.
 - Did: RDL reset 0, regs regenerated, TB shadow default 0; regress 25/25 PASS. Takes effect at the next bitstream.
+
+## [2026-12-05 21:45 UTC] query | ADC input bandwidth: amplitude drops above ~100 kHz
+- Observation (user, HW): range 0 (/20), 1 MΩ DC, amplitude falls off strongly above ~100 kHz.
+- Not decimation: timebase is 50 MS/s, decim 1 (sample-mode decimation never attenuates anyway).
+- Likely cause: uncompensated 1 MΩ divider (no caps across R610/R613-R617) = RC low-pass: /20 tap Rth
+  950k||50k = 47.5 kΩ into ~10-30 pF (ADA4899 input + relays + traces) -> fc ~110-335 kHz; /5 tap
+  (160 kΩ) worse. Check: range 4 (/1, bypasses divider) with <=2 Vpp at 1 MHz should keep amplitude.
+- Fix direction (rev B / rework): compensated attenuator (equal R·C per leg, trimmer). User will simulate
+  in LTspice (board/analog-sim/Simulation/attenuator.asc). Not verified yet.

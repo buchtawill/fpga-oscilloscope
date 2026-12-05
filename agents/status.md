@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 21:10 UTC
+updated: 2026-12-05 21:30 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -73,6 +73,9 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
     raw CPU transaction rate cause the drawing failures. Not covered: byte/halfword stores (`sb`/`sh`, used by
     drawing) and the real drawing code path. Also: the "all three failed" report had no logs, so the
     failure mode itself (lock loss vs. something else) is unconfirmed.
+  - **Timebase (2026-12-05 21:30 UTC, built, pending HW):** oscope_main_app now 50 MS/s (decim 1), 2 us/div,
+    1000-sample records (pre/post 500), test source 1 MHz, default AFE range 0 (40 Vpp, 5 V/div). Draw-only
+    variants keep the old 1.25 MS/s / 100 us/div picture. Host test derives its expectations from app_config.
   - **Fix applied, pending HW (2026-12-05 20:30 UTC, branch oscope-data-test):** LMB 64 KB (bitstream 20:03 UTC,
     `system_bd.tcl` exported); full `oscope_main_app` now builds with hot data in `.lmb_bss` (12.5 KB) and the
     16 KB stack in LMB (`vitis_common.py` `lmb_bss`/`stack_in_lmb`, all self-test builds), and cycles the test source
