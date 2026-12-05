@@ -79,7 +79,7 @@
 /* ---- analog front end (ADC source only; ranges and V/code: calib.h, derivation:
  * agents/pcb/analog_front_end.md). APP_AFE_RANGE 0 = least sensitive (+-20 V full scale). ---- */
 #ifndef APP_AFE_RANGE
-#define APP_AFE_RANGE          0   /* 40 Vpp full scale (/20 x1), 5 V/div */
+#define APP_AFE_RANGE          2   /* 10 Vpp full scale (/5 x1), 1.25 V/div */
 #endif
 #ifndef APP_AFE_50OHM          /* 1 = 50 ohm termination relay closed (max ~2.5 Vrms, see doc) */
 #define APP_AFE_50OHM          0
