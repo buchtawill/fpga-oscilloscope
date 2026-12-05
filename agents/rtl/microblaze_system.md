@@ -88,7 +88,8 @@ FAST mode, `C_USE_INTERRUPT=2`), so several sources need `axi_intc`. Currently N
 Routed (2026-11-27): WNS +0.193 ns, WHS +0.025 ns, 19,480 LUT (60%), 20,798 FF, 28.5 RAMB36, 7 DSP.
 Routed (2026-11-29 18:55 UTC, + waveform gen, video debug GPIO, stream monitor, VDMA on 148.5 MHz): WNS +0.180 ns,
 20,386 LUT (62.5%), 38.5 BRAM tiles.
-Routed (2026-12-05 21:10 UTC, + `dac_awg_0`, dac-awg branch, LMB still 16 KB): WNS +0.271 ns, WHS +0.022 ns, 22,698 LUT (69.6%),
+Routed (2026-12-05 21:33 UTC, main after the dac-awg merge: LMB 64 KB + `dac_awg_0`): WNS +0.257 ns, WHS +0.013 ns,
+22,668 LUT (69.5%), 51 BRAM tiles, 14 IOB FFs. Earlier dac-awg-only build (2026-12-05 21:10 UTC, LMB 16 KB): WNS +0.271 ns, WHS +0.022 ns, 22,698 LUT (69.6%),
 24,962 FF, 39 BRAM tiles; DAC pins in IOB flops (14 IOB FFs total). Not on hardware.
 Routed (2026-11-29 19:28 UTC, cleanup build: VDMA burst 8/64-bit/512 on 148.5 MHz, stream monitor + its 2 GPIOs removed, `axi_periph` NUM_MI 7, vid status GPIO + blank gate kept): WNS +0.549 ns, WHS +0.010 ns, 19,907 LUT (61.1%), 30 BRAM tiles (29 RAMB36 + 2 RAMB18). Pending hardware validation.
 > [!unverified] `report_cdc` not reviewed for the new adc_clk crossings in the full design.

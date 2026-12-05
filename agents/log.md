@@ -365,3 +365,24 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Why: first hardware test of the AWG; ADC and DAC are verified separately before any AOUT -> AIN loopback.
 - Did: BD edit (dac_awg_0 @ 0x44A2_0000, M07, pins G1/G2/F4 IOB), oscope_main.xdc, oscope_top_project.tcl + Makefile (dac_awg regs); spi_master output flops for IOB packing (re-simulated); bitstream WNS +0.271 ns; make bdtcl; apps/dac_awg_demo + vitis_common.py entry.
 - Findings: module-ref RTL edits need update_module_reference before rebuilding (else the stale OOC result is reused).
+
+## [2026-12-05 22:00 UTC] build | merged main bitstream (LMB 64 KB + dac_awg) + dac_awg_demo
+- Request: merge the dac-awg worktree results into the main repo, remove the worktree.
+- Did: committed dac-awg (26e16ec), removed the worktree, merged into main (9d4fd33; system_bd.tcl conflict: kept the 64 KB LMB + dac_awg_0 address), make proj + bitstream, make dac_awg_demo.
+- Findings: WNS +0.257 ns, WHS +0.013 ns, 22,668 LUT, 51 BRAM tiles, DAC pins in IOB; demo built with 0 app warnings. Not run on HW.
+
+## [2026-12-05 21:43 UTC] build | oscope_main_app: DAC sequencer + 50 us/div (first AOUT -> AIN run)
+- Request: in MODE=real play the dac_awg_demo sequence on AOUT while the scope captures AIN; timebase 50 us/div.
+- Did: `dac_seq.[ch]` (non-blocking, time-driven, writes on change), panel DAC line + `dac=` in the report, timebase decim 20 / 625+625 / auto 25000, self_test source 10 kHz, `dac_awg_regs.h` added to the app's build options. Draw-only / stress variants unchanged (DAC compiled out).
+- Findings: built, host test passes; not run on HW. Expect ~165 codes pp at range 0 and roll-off above ~100 kHz.
+
+## [2026-12-05 22:15 UTC] fix | stack-in-LMB broke crt0 .bss clear (garbage counters, 38 s boot, timeouts)
+- Symptom (HW): self_test counters start at huge values, background draw 38 s, record timeouts.
+- Cause: crt0 does memset(__bss_start, 0, _end - __bss_start); with `.stack` moved to lmb_bram_0 the
+  default `_end = .` was the LMB stack top (0x70E8) -> negative length -> DDR wiped until a fault, .bss not
+  reliably zeroed. Fix: vitis_common.py stack_in_lmb also patches `_end = _heap_end;` (all builds rebuilt).
+
+## [2026-12-05 22:25 UTC] edit | oscope_main_app: 500 us/div, DAC sweep 100 Hz-10 kHz
+- Why: user wants the low-frequency end of the AOUT->AIN sweep readable (100 Hz = 0.5 period on screen).
+- Did: decim 200 (250 kS/s), 1250 samples = 5 ms screen, auto timeout 50 ms, self_test source 1 kHz;
+  dac_seq F_START/F_STOP 100 Hz / 10 kHz. Builds clean, host test passes; not on HW.

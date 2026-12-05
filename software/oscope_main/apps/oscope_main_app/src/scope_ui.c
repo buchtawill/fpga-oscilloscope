@@ -471,6 +471,11 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 	if (cfg->src_adc) {
 		fmt_str(&f, "ADC (BNC input)");
 		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		if (st->dac_str) {
+			label(&f, buf, sizeof(buf), "DAC");
+			fmt_str(&f, st->dac_str);
+			panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		}
 		label(&f, buf, sizeof(buf), "Range");
 		fmt_u32(&f, cfg->afe_range, 0);
 		fmt_str(&f, ": ");

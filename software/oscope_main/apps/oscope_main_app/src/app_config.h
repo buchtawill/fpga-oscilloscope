@@ -93,6 +93,15 @@
 #define APP_ADC_READY_TIMEOUT_MS 100U   /* ADC wake (8 ms) + relay settle (5.7 ms) must finish by then */
 #define APP_AFE_EXTRA_SETTLE_MS  10U    /* margin on top of SETTLE_CYCLES (reed / signal relay bounce) */
 
+/* ---- DAC (AOUT) sequencer, real mode only (dac_seq.[ch]): the dac_awg_demo schedule plays on AOUT
+ * while the scope captures AIN (loop AOUT to AIN with a cable). Not built into the draw-only /
+ * stress variants. ---- */
+#if APP_DRAW_ONLY || APP_DDR_STRESS
+#define APP_DAC_SEQ            0
+#else
+#define APP_DAC_SEQ            1
+#endif
+
 /* ---- clocks ---- */
 #define APP_F_ADC_HZ           50000000U  /* clk_wiz_adc CLKOUT1 (system_bd.tcl), nominal */
 
@@ -101,7 +110,7 @@
 #if APP_DRAW_ONLY   /* draw-only diagnostics keep the original 10 kHz / 100 us/div picture */
 #define APP_TEST_FREQ_HZ       10000U     /* -> TEST_PHASE_INC = round(f * 2^32 / f_adc) */
 #else
-#define APP_TEST_FREQ_HZ       1000000U   /* 1 MHz: 50 samples/period at 50 MS/s */
+#define APP_TEST_FREQ_HZ       1000U      /* 1 kHz: 5 periods on the 5 ms screen (500 us/div) */
 #endif
 #define APP_TEST_P2P_CODES     512U       /* "2 Vpp" through CAL_VOLTS_PER_CODE */
 #define APP_TEST_OFFSET_CODES  0          /* signed */
@@ -137,12 +146,12 @@
 #define APP_POST_LEN           625U       /* includes the trigger sample */
 #define APP_AUTO_TIMEOUT       12500U     /* samples: 10 ms at 1.25 MS/s */
 #define APP_TIME_PER_DIV_NS    100000U    /* 100 us/div */
-#else               /* 1 MHz signals: full rate, 2 us/div, 20 us screen = 1000 samples (1.25 px/sample) */
-#define APP_DECIM_FACTOR       1U         /* no decimation: 50 MS/s */
-#define APP_PRE_LEN            500U       /* trigger sample index (screen centre) */
-#define APP_POST_LEN           500U       /* includes the trigger sample */
-#define APP_AUTO_TIMEOUT       500000U    /* samples: 10 ms at 50 MS/s */
-#define APP_TIME_PER_DIV_NS    2000U      /* 2 us/div */
+#else               /* 500 us/div, 5 ms screen: 250 kS/s, 1250 samples = 1 px/sample (AOUT -> AIN, 100 Hz-10 kHz) */
+#define APP_DECIM_FACTOR       200U       /* sample mode: 50 MS/s / 200 = 250 kS/s */
+#define APP_PRE_LEN            625U       /* trigger sample index (screen centre) */
+#define APP_POST_LEN           625U       /* includes the trigger sample */
+#define APP_AUTO_TIMEOUT       12500U     /* samples: 50 ms at 250 kS/s (> one 100 Hz period) */
+#define APP_TIME_PER_DIV_NS    500000U    /* 500 us/div */
 #endif
 #define APP_SAMPLE_RATE_HZ     (APP_F_ADC_HZ / APP_DECIM_FACTOR)
 #define APP_RECORD_SAMPLES     (APP_PRE_LEN + APP_POST_LEN)

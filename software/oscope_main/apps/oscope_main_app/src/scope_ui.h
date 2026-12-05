@@ -97,6 +97,7 @@ typedef struct {
 	uint32_t  px_changed;                   /* trace pixels written (last record) */
 	uint32_t  uptime_s;
 	const char *src_name;                   /* test source shown on the panel (NULL: "sine") */
+	const char *dac_str;                    /* "DAC" settings line (NULL: no line) */
 } scope_stats_t;
 
 typedef struct {

@@ -27,6 +27,9 @@
 #include "measure.h"
 #include "scope_ui.h"
 #include "stress.h"
+#if APP_DAC_SEQ
+#include "dac_seq.h"
+#endif
 
 /* 7-segment codes (reg0[15:0], bits 15:12 leftmost). Boot code is the first statement. */
 #define SEG_BOOT       0x05C0U   /* booted */
@@ -217,6 +220,14 @@ static void report(void)
 	fmt_u32(&f, lost, 0);
 	fmt_str(&f, " regained=");
 	fmt_u32(&f, regained, 0);
+#if APP_DAC_SEQ
+	if (run_src_adc()) {
+		char dbuf[40];
+		dac_seq_text(dbuf, sizeof(dbuf), 1);
+		fmt_str(&f, " dac=");
+		fmt_str(&f, dbuf);
+	}
+#endif
 	INFO("%s", fmt_cstr(&f));
 }
 
@@ -359,6 +370,9 @@ int main(void)
 	uint64_t tk_pattern, t_pattern;
 	uint32_t pat_idx = 0;
 #endif
+#if APP_DAC_SEQ
+	char dac_txt[40];
+#endif
 	uint32_t cur = 0, win_records = 0, seg_now = 0;
 	uint16_t last_seq = 0;
 	int have_seq = 0;
@@ -427,6 +441,10 @@ int main(void)
 	}
 	if (acquisition_start(cur) != 0)
 		halt(SEG_FAIL_CAP, "DMA arm failed");
+#if APP_DAC_SEQ
+	if (src_adc)
+		(void)dac_seq_init();   /* -1: WARN logged, the scope runs without DAC output */
+#endif
 	INFO("continuous acquisition started: %u-sample records (%u bytes), buffers 0x%08x / 0x%08x",
 	     APP_RECORD_SAMPLES, REC_BYTES(APP_RECORD_SAMPLES), (u32)rec_buf[0], (u32)rec_buf[1]);
 #endif
@@ -510,6 +528,10 @@ int main(void)
 		}
 #endif
 
+#if APP_DAC_SEQ
+		if (src_adc)
+			dac_seq_poll(systime_now());
+#endif
 #if APP_LOCK_PROBE
 		SCOPE_PROBE(SCOPE_STAGE_IDLE, 0);
 		probe_flush();
@@ -534,6 +556,12 @@ int main(void)
 		}
 		if (t - t_panel >= tk_panel) {
 			stats.uptime_s = systime_ticks_to_ms(t - t_start) / 1000U;
+#if APP_DAC_SEQ
+			if (src_adc) {
+				dac_seq_text(dac_txt, sizeof(dac_txt), 0);
+				stats.dac_str = dac_txt;
+			}
+#endif
 #if !APP_NO_DRAW && !APP_NO_FB_WRITES
 			scope_ui_panel_update(&ui, &stats);
 #endif

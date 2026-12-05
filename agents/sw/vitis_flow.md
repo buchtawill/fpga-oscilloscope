@@ -1,7 +1,7 @@
 ---
 title: Vitis flow (oscope_main)
 area: sw
-updated: 2026-12-05 21:50 UTC
+updated: 2026-12-05 22:00 UTC
 sources: [software/oscope_main/Makefile, software/oscope_main/scripts/, software/oscope_main/apps/, tools/img_to_header.py]
 ---
 # Vitis flow (`software/oscope_main`)
@@ -40,7 +40,7 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 | `color_bars` | DDR | 8 SMPTE bars, 1080p, framebuffer 0x8100_0000 (3 B/px, stride 5760), VDMA MM2S circular; DDR mailbox 0x80FF_FF00 for the image loader | `C01B` booted/running, `FA11` VDMA failed |
 | `ddr_test` | LMB only (all sections < 0x4000; 0x3A18 used) | data bus walk 1/0, Barr address bus, byte/halfword lanes, full 256 MB addr-in-addr + inverse | `0DD0` running, `0DD3` pass, `FA11` fail |
 | `oscope_main_app` | DDR (-O2, stack 16 KB) | full datapath: capture (self_test: test sine 10 kHz, or real: ADC; `MODE=`) -> DMA -> DDR -> scope screen (graticule, red trace, stats panel); see [oscope_main_app](oscope_main_app.md) | `05C0` booted, `05C1` running ok, `05CE` record error, `FA11` VDMA, `FA12` capture/DMA init |
-| `dac_awg_demo` | DDR (-O2) | DAC demo on AOUT: sine / square / triangle, 20 s each: 10 s log sweep 1 kHz-100 kHz full scale, 5 s amplitude 0-100 % at 1 kHz, 5 s at 100 kHz; loops; UART progress every second. Needs `dac_awg_regs.h` (`make -C fpga/shared_ip/dac_awg regs`). Written 2026-12-05 21:15 UTC, not built / not on HW | `DAC0` booted, `DAC1`/`DAC2`/`DAC3` sine/square/triangle, `FA11` core not found |
+| `dac_awg_demo` | DDR (-O2) | DAC demo on AOUT: sine / square / triangle, 20 s each: 10 s log sweep 1 kHz-100 kHz full scale, 5 s amplitude 0-100 % at 1 kHz, 5 s at 100 kHz; loops; UART progress every second. Needs `dac_awg_regs.h` (`make -C fpga/shared_ip/dac_awg regs`). Built 2026-12-05 22:00 UTC on the merged bitstream (0 app warnings), not on HW | `DAC0` booted, `DAC1`/`DAC2`/`DAC3` sine/square/triangle, `FA11` core not found |
 
 ## JTAG image loader (`make run APP=color_bar_image`, as of 2026-11-30 04:27 UTC)
 Plain `color_bars` + an image written into its live framebuffer from the host. The VDMA re-reads

@@ -46,6 +46,8 @@ APP_BUILD_OPTIONS = {
         "extra_files": [
             ("fpga/shared_ip/ad9215_capture/rdl/out/ad9215_capture_regs.h",
              "make -C fpga/shared_ip/ad9215_capture regs"),
+            ("fpga/shared_ip/dac_awg/rdl/out/dac_awg_regs.h",    # dac_seq.c (real mode AOUT)
+             "make -C fpga/shared_ip/dac_awg regs"),
         ],
         "opt_level": "-O2",
         "stack_size": 0x4000,
@@ -220,6 +222,12 @@ def apply_build_options(tag, app, dst):
         _patch_file(tag, os.path.join(dst, "lscript.ld"),
                     r"^(\.stack \(NOLOAD\) : \{[^}]*\}) > mig_0",
                     r"\g<1> > lmb_bram_0", "stack_in_lmb")
+        # crt0 clears memset(__bss_start, 0, _end - __bss_start). With the stack in the LMB, the
+        # default `_end = .` lands at the LMB stack top (0x0000xxxx < __bss_start): the length goes
+        # negative and crt0 wipes DDR until it faults (garbage .bss, 38 s boot; HW 2026-12-05).
+        # Keep _end in DDR, at the end of the heap (bss + heap cleared, as before).
+        _patch_file(tag, os.path.join(dst, "lscript.ld"), r"^_end = \.;",
+                    "_end = _heap_end;", "stack_in_lmb _end")
         log(tag, "apply_build_options", f"{app}: stack placed in lmb_bram_0")
     if opts.get("defines"):
         defs = "\n".join(f'"{d}"' for d in opts["defines"])

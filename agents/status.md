@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 21:50 UTC
+updated: 2026-12-05 22:00 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -79,7 +79,8 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
     raw CPU transaction rate cause the drawing failures. Not covered: byte/halfword stores (`sb`/`sh`, used by
     drawing) and the real drawing code path. Also: the "all three failed" report had no logs, so the
     failure mode itself (lock loss vs. something else) is unconfirmed.
-  - **Timebase (2026-12-05 21:30 UTC, built, pending HW):** oscope_main_app now 50 MS/s (decim 1), 2 us/div,
+  - **First E2E run AOUT -> AIN (2026-12-05 21:43 UTC, built, pending HW):** `make run APP=oscope_main_app MODE=real`, AOUT cabled to AIN, range 0 (40 Vpp), DC 1 Mohm. Timebase now 50 us/div, 2.5 MS/s, 1250 samples (self_test source 10 kHz). `dac_seq` plays the dac_awg_demo schedule on AOUT (panel "DAC" line, report `dac=`). Expect ~6.6 Vpp unloaded = ~165 codes ~ 1.3 div at 5 V/div; amplitude roll-off above ~100 kHz from the uncompensated input divider (log 2026-12-05 21:45 UTC). Details: [oscope_main_app](sw/oscope_main_app.md).
+  - **Timebase (2026-12-05 21:30 UTC, superseded by the 50 us/div above):** oscope_main_app now 50 MS/s (decim 1), 2 us/div,
     1000-sample records (pre/post 500), test source 1 MHz, default AFE range 0 (40 Vpp, 5 V/div). Draw-only
     variants keep the old 1.25 MS/s / 100 us/div picture. Host test derives its expectations from app_config.
   - **Fix applied, pending HW (2026-12-05 20:30 UTC, branch oscope-data-test):** LMB 64 KB (bitstream 20:03 UTC,
@@ -160,7 +161,7 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
    layer in the video stream (removes per-record CPU pixel writes entirely).
 2. **ADC input, built 2026-12-05 20:35 UTC, pending HW** (`make run APP=oscope_main_app MODE=real`; default `MODE=self_test` = test source; one ELF, mode patched over JTAG, renamed from `oscope_self_test` 2026-12-05 21:10 UTC, built 0 app warnings, host test both modes, `run_app.tcl` checked with a mocked xsdb, **MODE write not yet run on HW**; `APP_AFE_RANGE` 0 = +-20 V, 1 Mohm, DC, no clamp; [app page](sw/oscope_main_app.md)). First HW steps: (1) run with **nothing connected** (BNC open): expect a flat line near 0 V; log the mean / min / max code (offset, noise; the ADA4899 buffer must be enabled, check ADC_READY message); (2) a known signal (DC from a supply or a function generator) on range 0, then step `APP_AFE_RANGE` 1..5 and compare codes with the derived table; (3) check the VREF pin (1.0 V) and relay clicks. Then replace the derived V/code in `calib.h` with measured values.
 3. DAC AWG (as of 2026-12-05 21:50 UTC): datasheet numbers verified, `dac_awg` built and simulated, in the BD (`dac_awg_0` @ 0x44A2_0000),
-   merged into main. Next: rebuild the bitstream (merged BD: LMB 64 KB + DAC), build + run `dac_awg_demo` (sine/square/triangle,
+   merged into main. Merged bitstream built 2026-12-05 21:33 UTC (WNS +0.257 ns), `dac_awg_demo` built. Next: run `dac_awg_demo` (`make run APP=dac_awg_demo` (sine/square/triangle,
    log sweep 1-100 kHz, amplitude sweeps) and check AOUT on an external scope; AOUT -> AIN loopback later (user).
 4. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
 

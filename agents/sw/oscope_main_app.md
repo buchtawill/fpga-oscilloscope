@@ -1,7 +1,7 @@
 ---
 title: oscope_main_app (architecture)
 area: sw
-updated: 2026-12-05 21:10 UTC
+updated: 2026-12-05 21:43 UTC
 sources: [software/oscope_main/apps/oscope_main_app/, software/oscope_main/scripts/vitis_common.py, fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_readout.sv, fpga/oscope_main/src/bd/system_bd.tcl]
 ---
 # `oscope_main_app`: full-datapath self test with a scope screen
@@ -54,6 +54,7 @@ ad9215_test_src (pattern 10, table sine 10 kHz, P2P 512)        adc_clk 50 MHz
 | `record` | `record.[ch]` | - | no | parse + validate one packet: header, sample pointer, trailer; word -> code |
 | `measure` | `measure.[ch]` | `calib.h` | no | min/max/mean codes, Vpp (V), frequency (rising crossings with hysteresis, interpolated) |
 | `scope_ui` | `scope_ui.[ch]` | gfx, fmt, calib, app_config | no | layout, graticule, background snapshot, per-column trace update, stats panel (changed cells only) |
+| `dac_seq` | `dac_seq.[ch]` | generated `dac_awg_regs.h`, systime, fmt | yes | real mode only: non-blocking AOUT sequencer (below); compiled out of draw-only / stress variants (`APP_DAC_SEQ`) |
 | `main` | `main.c` | all | yes | boot code, init order, record loop, error counters, timing, UART report |
 
 Modules marked "no" include only `<stdint.h>`/`<string.h>` and their peers, so they compile on the
@@ -73,6 +74,12 @@ the framebuffer as a PPM screenshot (layout check without hardware).
 - Register access: `Xil_In32/Out32(base + offsetof(ad9215_capture_regs_t, REG))` plus the
   `_bm`/`_bp` field macros. Never dereference the generated struct: it is `__packed__`, so GCC
   would emit byte accesses on RV32.
+
+## DAC pairing and 50 us/div timebase (2026-12-05 21:43 UTC, built, pending HW)
+- **Timebase (full app):** 50 us/div, 500 us screen, decim 20 (sample mode) = 2.5 MS/s, pre/post 625/625 (1250 samples = 1 px/sample), AUTO_TIMEOUT 25,000 samples (10 ms). self_test source 10 kHz (5 periods on screen). Draw-only variants keep 1.25 MS/s / 100 us/div.
+- **`dac_seq.[ch]` (MODE=real only):** the `dac_awg_demo` sequence on AOUT while the scope captures AIN (cable AOUT -> AIN). `dac_seq_init()` after capture config (ID `0xDAC26301` check; mismatch = WARN, scope runs without DAC), `dac_seq_poll(now)` once per main-loop pass. Parameters come from elapsed time (not step counts), so a ~10 ms pass does not slip the schedule; PHASE_INC / GAIN written only on change. Per waveform 20 s (sine, square, triangle, repeat): 0-10 s log sweep 1 -> 100 kHz full amplitude, 10-15 s amp 0 -> 100 % at 1 kHz, 15-20 s at 100 kHz. Waveform change: amp 0, CTRL not enabled (0 V), table reload (sine table cached at init), enable. UART: one INFO line per segment start + error/frames line per waveform; panel "DAC sine 12.3 kHz 100%" line, report ` dac=sine/12.3kHz/100%`.
+- Build: `APP_BUILD_OPTIONS["oscope_main_app"]` also copies `fpga/shared_ip/dac_awg/rdl/out/dac_awg_regs.h` (`make -C fpga/shared_ip/dac_awg regs`). Host test excludes `dac_seq.c` (Xilinx headers).
+- Expect at AIN (range 0, +-20 V, 5 V/div): ~6.6 Vpp unloaded = ~165 codes ~ 1.3 div; roll-off above ~100 kHz from the uncompensated input divider (log 2026-12-05 21:45 UTC).
 
 ## ADC mode (`MODE=real`; as of 2026-12-05 21:10 UTC)
 Bring-up order in `main.c` (all before ARM): `capture_quiesce` -> `capture_configure` (ADC_CTRL = PDWN 0 + OFFSET_BIN 1 (the board strap);
@@ -119,11 +126,11 @@ the CPU parses it.
 | frequency | TEST_PHASE_INC | round(10 kHz x 2^32 / 50 MHz) = **858,993** -> 9,999.995 Hz | computed in code from `APP_F_ADC_HZ`, `APP_TEST_FREQ_HZ` |
 | amplitude | TEST_P2P.PEAK_TO_PEAK_CODES | **512** (= "2 Vpp" via `CAL_VOLTS_PER_CODE`) | user decision |
 | offset | TEST_DC.OFFSET_CODES | 0 | mid-scale |
-| decimation | DECIM: MODE 0 (sample), DECIM_FACTOR **40** | 1.25 MS/s, 0.8 us/sample | 1 ms (10 div x 100 us) = 1250 samples = 1 sample per plot column (plot is 1250 px wide); peak/avg not needed for a clean sine (avg only has 2^n lengths) |
+| decimation | DECIM: MODE 0 (sample), DECIM_FACTOR **20** (full app, since 2026-12-05 21:43 UTC; draw-only: 40) | 2.5 MS/s, 0.4 us/sample | 500 us (10 div x 50 us) = 1250 samples = 1 sample per plot column (plot is 1250 px wide); peak/avg not needed (avg only has 2^n lengths) |
 | record | PRE_LEN / POST_LEN | **625 / 625** (1250 samples, 2556 B packet) | trigger at screen centre, exactly one screen |
 | trigger | TRIG_CFG SOURCE 0 (level), SLOPE 0 (rising), AUTO 1 | | stable trace; AUTO so a broken trigger still shows something (counted) |
 | level / hysteresis | TRIG_LEVEL.LEVEL_Q15 0, HYSTERESIS_Q15 8 x 64 = 512 | 0 V, 8 codes | code c sits at c << 6 in the Q15 word |
-| auto timeout | AUTO_TIMEOUT | 12,500 samples (10 ms at 1.25 MS/s) | 100 periods without a trigger |
+| auto timeout | AUTO_TIMEOUT | 25,000 samples (10 ms at 2.5 MS/s; draw-only 12,500) | 100 periods of 10 kHz without a trigger |
 | holdoff | HOLDOFF | 0 | |
 | mode | CTRL.CONTINUOUS = 1, then ARM | | capture of record k+1 overlaps the CPU work on record k (the readout simply waits on TREADY until S2MM is re-armed) |
 | ADC / AFE | test source: ADC_CTRL, AFE untouched; ADC source: see *ADC mode* | reset values (test source) | the test source does not need the AFE; ARM still waits for ADC_READY (wake 8 ms after reset) |
