@@ -337,6 +337,13 @@ int main(void)
 	gfx_surface_t fb, bg;
 	uint64_t t, t_panel, t_report, t_win, t_armed, t_start;
 	uint64_t tk_panel, tk_report, tk_win, tk_timeout;
+#if !APP_DRAW_ONLY && APP_PATTERN_CYCLE
+	static const struct { uint32_t pattern; const char *name; } pat_cycle[] = {
+		{ 10U, "sine" }, { 8U, "square" }, { 9U, "triangle" },
+	};
+	uint64_t tk_pattern, t_pattern;
+	uint32_t pat_idx = 0;
+#endif
 	uint32_t cur = 0, win_records = 0, seg_now = 0;
 	uint16_t last_seq = 0;
 	int have_seq = 0;
@@ -402,6 +409,11 @@ int main(void)
 	tk_win = systime_us_to_ticks(APP_RATE_WINDOW_MS * 1000U);
 	tk_timeout = systime_us_to_ticks(APP_RECORD_TIMEOUT_US);
 	t_start = t_panel = t_report = t_win = t_armed = systime_now();
+#if !APP_DRAW_ONLY && APP_PATTERN_CYCLE
+	tk_pattern = systime_us_to_ticks(APP_PATTERN_PERIOD_MS * 1000U);
+	t_pattern = t_start;
+	stats.src_name = pat_cycle[0].name;   /* APP_TEST_PATTERN (sine) set by capture_configure */
+#endif
 
 	for (;;) {
 #if APP_DRAW_ONLY
@@ -474,8 +486,17 @@ int main(void)
 #endif
 		video_lock_poll(stats.records);
 
-		/* Housekeeping: rate window, panel, UART report. */
+		/* Housekeeping: pattern cycle, rate window, panel, UART report. */
 		t = systime_now();
+#if !APP_DRAW_ONLY && APP_PATTERN_CYCLE
+		if (t - t_pattern >= tk_pattern) {
+			pat_idx = (pat_idx + 1U) % (sizeof(pat_cycle) / sizeof(pat_cycle[0]));
+			capture_set_pattern(pat_cycle[pat_idx].pattern);
+			stats.src_name = pat_cycle[pat_idx].name;
+			INFO("test source -> %s (pattern %u)", pat_cycle[pat_idx].name, pat_cycle[pat_idx].pattern);
+			t_pattern = t;
+		}
+#endif
 		if (t - t_win >= tk_win) {
 			stats.wfm_per_s = (float)win_records * (float)systime_hz() / (float)(t - t_win);
 			win_records = 0;

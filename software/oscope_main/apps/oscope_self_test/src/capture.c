@@ -97,6 +97,11 @@ void capture_start(int continuous)
 	Xil_Out32(REG(CTRL), (continuous ? BM(CTRL, CONTINUOUS) : 0U) | BM(CTRL, ARM));
 }
 
+void capture_set_pattern(uint32_t pattern)
+{
+	Xil_Out32(REG(TEST_CTRL), FLD(TEST_CTRL, PATTERN_SELECT, pattern));
+}
+
 int capture_busy(void)
 {
 	return (Xil_In32(REG(STATUS)) & BM(STATUS, BUSY)) ? 1 : 0;

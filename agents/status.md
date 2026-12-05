@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 19:46 UTC
+updated: 2026-12-05 20:30 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -73,6 +73,11 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
     raw CPU transaction rate cause the drawing failures. Not covered: byte/halfword stores (`sb`/`sh`, used by
     drawing) and the real drawing code path. Also: the "all three failed" report had no logs, so the
     failure mode itself (lock loss vs. something else) is unconfirmed.
+  - **Fix applied, pending HW (2026-12-05 20:30 UTC, branch oscope-data-test):** LMB 64 KB (bitstream 20:03 UTC,
+    `system_bd.tcl` exported); full `oscope_self_test` now builds with hot data in `.lmb_bss` (12.5 KB) and the
+    16 KB stack in LMB (`vitis_common.py` `lmb_bss`/`stack_in_lmb`, all self-test builds), and cycles the test source
+    sine -> square 50 % -> triangle every 2 s (live TEST_CTRL write, panel shows the source). Run
+    `make run APP=oscope_self_test`.
   - **ROOT CAUSE LOCATED (2026-12-05 19:44 UTC, HW, logs/slow_{probe,nofb,lmb}.log):** `draw_slow_probe` and
     `draw_slow_nofb` (NO framebuffer writes) both lose lock once per record **inside `rasterize()`** (between raster[0]
     and column[0], ~4 ms after record start); `draw_slow_lmb` (span/flag tables + synth words in LMB BRAM, stack still

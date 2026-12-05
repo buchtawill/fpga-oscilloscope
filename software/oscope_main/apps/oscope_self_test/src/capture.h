@@ -38,6 +38,8 @@ int      capture_configure(const capture_cfg_t *cfg, capture_info_t *info);
 uint32_t capture_phase_inc(uint32_t f_out_hz, uint32_t f_adc_hz);
 /* Clear errors / IRQ flags, then CTRL = CONTINUOUS | ARM (or a single ARM). */
 void     capture_start(int continuous);
+/* Switch the test source pattern (TEST_CTRL.PATTERN_SELECT, live config: immediate). */
+void     capture_set_pattern(uint32_t pattern);
 /* Leave continuous mode and abort. Returns 1 if a readout is still busy (needs a DMA drain). */
 int      capture_stop(void);
 int      capture_busy(void);

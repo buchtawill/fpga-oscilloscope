@@ -467,7 +467,8 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 
 	panel_line(ui, r++, "SETTINGS", SCOPE_COL_HEAD);
 	label(&f, buf, sizeof(buf), "Source");
-	fmt_str(&f, "sine ");
+	fmt_str(&f, st->src_name ? st->src_name : "sine");
+	fmt_char(&f, ' ');
 	fmt_freq(&f, cfg->src_freq_hz);
 	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
 	label(&f, buf, sizeof(buf), "");

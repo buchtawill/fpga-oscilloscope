@@ -49,12 +49,16 @@ APP_BUILD_OPTIONS = {
         ],
         "opt_level": "-O2",
         "stack_size": 0x4000,
+        # The CPU's own hot data must not live in DDR next to the VDMA scan-out (HW-proven
+        # 2026-12-05): .lmb_bss section always present, stack in the 64 KB LMB BRAM.
+        "lmb_bss": True,
+        "stack_in_lmb": True,
     },
 }
 
 
 # Added to the component's lscript.ld by variants that define APP_HOT_IN_LMB=1: a bss-style output
-# section in the 16 KB LMB BRAM (lmb_bram_0 at 0x0) for statics tagged section(".bss.lmb")
+# section in the 64 KB LMB BRAM (lmb_bram_0 at 0x0) for statics tagged section(".bss.lmb")
 # (SCOPE_HOT_DATA). It must come before .bss, whose *(.bss.*) would otherwise take them. The first
 # 0x100 bytes stay unused (no object at address 0 = NULL). crt0 does not zero it: main does.
 LMB_BSS_SECTION = """.lmb_bss (NOLOAD) : {
@@ -201,10 +205,15 @@ def apply_build_options(tag, app, dst):
                     r"^(_STACK_SIZE\s*=\s*DEFINED\(_STACK_SIZE\)\s*\?\s*_STACK_SIZE\s*:\s*)0x[0-9A-Fa-f]+;",
                     rf"\g<1>{opts['stack_size']:#x};", "stack_size")
         log(tag, "apply_build_options", f"{app}: stack {opts['stack_size']:#x}")
-    if "APP_HOT_IN_LMB=1" in opts.get("defines", []):
+    if opts.get("lmb_bss") or "APP_HOT_IN_LMB=1" in opts.get("defines", []):
         _patch_file(tag, os.path.join(dst, "lscript.ld"), r"^(\.bss \(NOLOAD\) : \{)",
                     LMB_BSS_SECTION.replace("\\", "\\\\") + r"\g<1>", "lmb_bss section")
         log(tag, "apply_build_options", f"{app}: .lmb_bss section added to lscript.ld")
+    if opts.get("stack_in_lmb"):
+        _patch_file(tag, os.path.join(dst, "lscript.ld"),
+                    r"^(\.stack \(NOLOAD\) : \{[^}]*\}) > mig_0",
+                    r"\g<1> > lmb_bram_0", "stack_in_lmb")
+        log(tag, "apply_build_options", f"{app}: stack placed in lmb_bram_0")
     if opts.get("defines"):
         defs = "\n".join(f'"{d}"' for d in opts["defines"])
         _patch_file(tag, os.path.join(dst, "UserConfig.cmake"),

@@ -92,6 +92,7 @@ typedef struct {
 	uint32_t  proc_us;                      /* CPU time per record (last) */
 	uint32_t  px_changed;                   /* trace pixels written (last record) */
 	uint32_t  uptime_s;
+	const char *src_name;                   /* test source shown on the panel (NULL: "sine") */
 } scope_stats_t;
 
 typedef struct {
