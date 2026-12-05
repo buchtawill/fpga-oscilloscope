@@ -1,0 +1,4 @@
+# build products (sim, elab, OOC synth)
+build/
+# generated from rdl/*.rdl by `make regs`
+rdl/out/

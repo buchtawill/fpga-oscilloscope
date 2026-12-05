@@ -22,6 +22,7 @@ clean:
 
 $(PROJ_DIR): | $(LOG_DIR)
 	$(MAKE) -C ../shared_ip/ad9215_capture regs
+	$(MAKE) -C ../shared_ip/dac_awg regs
 	$(call vivado_batch,proj,oscope_top_project.tcl)
 
 proj: clean $(PROJ_DIR)

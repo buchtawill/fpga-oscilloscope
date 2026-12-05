@@ -76,3 +76,12 @@ set_property PACKAGE_PIN B7 [get_ports k_acCplBar]
 # Explicit per-port IOSTANDARD for bank 35: the get_iobanks lines above run before these
 # PACKAGE_PINs, so they match no ports (DRC NSTD-1 otherwise).
 set_property IOSTANDARD LVCMOS33 [get_ports {adc_data[*] adc_or adc_clk_out adc_pdwn gain_ctl[*] k1k0[*] k_50ohm k_acCplBar}]
+
+## DAC (U5 LTC2630, SPI write-only), bank 35, 24.9R series R646-R648 (board/eagle/reva_artix.sch)
+# DAC_LD (CS/LD, 15k pull-up R651) G1 IO_L17N_T2_35, DAC_SCK G2 IO_L17P_T2_35, DAC_SDI F4 IO_L14P_T2_SRCC_35
+set_property PACKAGE_PIN G1 [get_ports dac_cs_n]
+set_property PACKAGE_PIN G2 [get_ports dac_sck]
+set_property PACKAGE_PIN F4 [get_ports dac_sdi]
+set_property IOSTANDARD LVCMOS33 [get_ports {dac_cs_n dac_sck dac_sdi}]
+# the three are flops in spi_master: pack them into the IOB (equal clock-to-out)
+set_property IOB TRUE [get_ports {dac_cs_n dac_sck dac_sdi}]

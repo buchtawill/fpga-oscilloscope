@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 19:46 UTC
+updated: 2026-12-05 21:15 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -48,6 +48,12 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
   against the 05:18 UTC XSA (VDMA burst 256 / 128-bit), 0 warnings, host test passes. Capture side
   verified on HW (table above); **screen output fails** (open issue below). See
   [oscope_self_test](sw/oscope_self_test.md), variants in [Vitis flow](sw/vitis_flow.md).
+
+- **`dac_awg` (LTC2630 AWG, new `fpga/shared_ip/dac_awg` + generic `common/rtl/spi_master.sv`)** (as of 2026-12-05 20:24 UTC):
+  unit-level xsim regression passing (tb_spi_master + 10 tests), 10/11 injected mutations caught (1 equivalent),
+  OOC routed WNS +2.968 ns at 87.5 MHz (670 LUT, 2 RAMB36, 2 DSP). **In the BD** (`dac_awg_0` @ 0x44A2_0000,
+  irq/sync unconnected, stream tied off), full bitstream built 2026-12-05 21:10 UTC: WNS +0.271 ns, 22,698 LUT (69.6%).
+  Not on hardware; demo app `dac_awg_demo` written, not built. See [architecture](rtl/dac_awg_arch.md), [verification](rtl/dac_awg_verif.md).
 
 ## Open issues
 - **Self-test video: vid_out loses lock under CPU drawing and never re-locks** (as of 2026-11-30 05:31 UTC).
@@ -145,10 +151,14 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
    Later options: write-back D-cache + flushes; double buffering (tearing only); hardware trace
    layer in the video stream (removes per-record CPU pixel writes entirely).
 2. Then: ADC input (pattern 0) + AFE ranges + calibration replacing `CAL_VOLTS_PER_CODE`.
-3. DAC AWG (not started): add the LTC2630 datasheet to `docs/`, confirm the [unverified numbers](pcb/dac_ltc2630.md), then build `dac_awg` DDS mode.
+3. DAC AWG (as of 2026-12-05 20:24 UTC): datasheet numbers verified, `dac_awg` built and simulated. Next: user review of the unit sim,
+   BD integration done (2026-12-05 21:15 UTC). Next: build + run `dac_awg_demo` (sine/square/triangle, log sweep 1-100 kHz,
+   amplitude sweeps) and check AOUT on an external scope; AOUT -> AIN loopback later (user).
 4. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
 
 ## Pending decisions (owner: user, as of 2026-11-29 17:34 UTC)
 - Legacy test patterns 4-6 (redundant with 8-10; ~100 LUT).
-- DAC AWG ([plan](rtl/dac_awg_arch.md), as of 2026-12-05 19:34 UTC): DDS-first vs stream-first; DMA reuse; RTL synth for music.
+- DAC AWG ([architecture](rtl/dac_awg_arch.md), as of 2026-12-05 20:24 UTC): DDS + stream are both built; still open: DMA reuse vs a new DMA,
+  irq routing (`axi_intc`?), DDS interpolation, RTL synth for music. Decided (user, 2026-12-05 20:40 UTC): VCC reference
+  (±3.3 V at AOUT) is the intended design and the reset default.
 - Deleting `fpga/archive` and the legacy software apps (all in git; tag before deleting).

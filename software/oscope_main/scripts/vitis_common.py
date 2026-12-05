@@ -50,6 +50,13 @@ APP_BUILD_OPTIONS = {
         "opt_level": "-O2",
         "stack_size": 0x4000,
     },
+    "dac_awg_demo": {
+        "extra_files": [
+            ("fpga/shared_ip/dac_awg/rdl/out/dac_awg_regs.h",
+             "make -C fpga/shared_ip/dac_awg regs"),
+        ],
+        "opt_level": "-O2",
+    },
 }
 
 
