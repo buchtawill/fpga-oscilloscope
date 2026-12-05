@@ -1,12 +1,12 @@
 ---
 title: DAC output (LTC2630 + ADA4899)
 area: pcb
-updated: 2026-12-05 19:34 UTC
-sources: [board/eagle/reva_artix.sch, board/pinout/xc7a50tftg256pkg.csv]
+updated: 2026-12-05 20:40 UTC
+sources: [board/eagle/reva_artix.sch, board/pinout/xc7a50tftg256pkg.csv, docs/ltc2630fg_dac.pdf]
 ---
 # DAC output: LTC2630 (U5) → ADA4899 (IC600) → AOUT BNC
 
-The analog output used by the planned waveform generator. Architecture: [DAC AWG](../rtl/dac_awg_arch.md).
+The analog output driven by the waveform generator `dac_awg` (simulated, not yet in the BD). Architecture: [DAC AWG](../rtl/dac_awg_arch.md).
 Not the AFE offset: the AFE has no FPGA-controlled offset ([ADC](adc_ad9215.md), [AFE](analog_front_end.md)).
 
 ## Circuit (from `board/eagle/reva_artix.sch`, checked 2026-12-05 19:34 UTC)
@@ -22,20 +22,44 @@ Not the AFE offset: the AFE has no FPGA-controlled offset ([ADC](adc_ad9215.md),
 | Output | R602 49R9 series → `BNCOUT` → AOUT (BN35N61) |
 
 ## Transfer function (derived from the schematic)
-`V_amp = 2·V_dac − V(DAC_VDD) ≈ 2·V_dac − 3.3 V`, `V_dac = code/4096 · 2.5 V`.
-- Range at the amp: **−3.3 V … +1.7 V** (5 Vpp, centred −0.8 V). Into a 50 Ω load: half (−1.65 … +0.85 V).
-- 0 V out at code ≈ 2703. 1 LSB ≈ 1.22 mV at the amp.
-- **Power-on: zero scale → −3.3 V on the BNC** until the FPGA writes a code.
-- Offset tracks `+3V3A` (not a reference) and R600/R601 tolerance: calibrate gain/offset, e.g. loop
-  AOUT → AIN and measure with the scope's own ADC.
+`V_amp = 2·V_dac − V(DAC_VDD)` (R600/R601 100 Ω, R600 to `DAC_VDD` ≈ 3.3 V).
+- **Intended design (user, 2026-12-05 20:40 UTC): the DAC uses VCC (`DAC_VDD`) as its reference** (command 0111), so
+  `V_dac = code/4096 · DAC_VDD` and **`V_amp = DAC_VDD · (2·code/4096 − 1)` = −3.3 … +3.3 V, 0 V at code 2048**,
+  1 LSB ≈ 1.61 mV. 0 V does not depend on the exact +3V3A value (it is ratiometric). The gain does depend on it, and
+  +3V3A noise reaches the output. `dac_awg` selects this mode right after reset.
+- With the LTC2630's own internal 2.5 V reference (its power-on default, command 0110): `V_dac = code/4096 · 2.5 V`,
+  range −3.3 … +1.7 V, 0 V at code ≈ 2703.
+- Into a 50 Ω load: half of these values (R602 49R9 series).
+- **Power-on: zero scale → −3.3 V on the BNC** until the FPGA configures and sends 0111 + code 2048 (sim: < 150
+  aclk cycles after reset). This happens in both reference modes.
+- Calibrate gain/offset with R600/R601 tolerance in mind, e.g. loop AOUT → AIN and measure with the scope's own ADC.
 - R600 sinks (3.3 − V_dac)/100 Ω = 8–33 mA from `DAC_VDD`, code-dependent, through the same bead that
   feeds U5. Probably harmless (bead DCR is small) but it is a code-dependent load on the DAC's supply.
 
-> [!unverified] LTC2630 numbers from memory, no datasheet in `docs/` (2026-12-05 19:34 UTC): SCK ≤ 50 MHz,
-> 24-bit frame `C3..C0 A3..A0 D11..D0 xxxx`, command 0011 = write and update, settling ~4 µs
-> (full-scale step to 12 bits), slew ~1 V/µs, INL ±1 LSB (A grade). Add the datasheet and confirm.
+## LTC2630 datasheet facts (`docs/ltc2630fg_dac.pdf`, rev FG, checked 2026-12-05 20:24 UTC)
+All the numbers formerly marked unverified here are confirmed (they are in bold). Settling is 4.4 µs to 12 bits (was "~4 µs").
+| Item | Value (VFS = 2.5 V "L" parts, VCC 2.7-5.5 V) |
+|---|---|
+| Word | 24 bits, MSB first: `C3..C0`, 4 don't-care, `D11..D0`, 4 don't-care. A 32-bit word (8 leading don't-care bits) is also accepted. SDI is latched on the **SCK rising edge**; CS/LD is level-triggered, and the **CS/LD rising edge executes** the command. SCK may be high or low when CS/LD falls (mode 0 used) |
+| Commands | 0000 write input reg, 0001 update DAC reg (powers up), **0011 write + update (powers up)**, 0100 power down, 0110 internal reference (POR default), 0111 VCC as reference; other codes reserved |
+| Timing minimums (p. 5) | t1 SDI setup 4 ns, t2 SDI hold 4 ns, t3 SCK high 9 ns, t4 SCK low 9 ns, t5 CS/LD high pulse 10 ns, t6 SCK rise→CS/LD rise 7 ns, t7 CS/LD fall→SCK rise 7 ns, t10 CS/LD rise→SCK rise 7 ns; **SCK ≤ 50 MHz** (50 % duty) |
+| Settling (VCC 3 V, 1/4↔3/4-scale step, 2k‖100 pF) | 3.2 µs to 8 bits, 3.9 µs to 10 bits, **4.4 µs to 12 bits** (typ) |
+| Slew | **1.0 V/µs** typ; drives up to 500 pF; glitch 2 nV·s at the mid-scale transition |
+| DC (A grade, 12 bit) | **INL ±1 LSB max** (±0.5 typ), DNL ±1 LSB; zero-scale error ≤ 5 mV; offset ±5 mV max; full-scale error ±0.8 %FSR max; linearity is specified from code 26 (codes < 26 may limit near 0 V) |
+| Noise | 160 nV/√Hz at 1 kHz; 700 µVp-p 0.1 Hz-200 kHz (internal reference) |
+| Power-down (0100) | 1.8 µA max; **VOUT goes high-Z and is pulled to GND through 200 kΩ**; registers are kept; any update powers up again, **18 µs** to settle to 12 bits |
+| Output | rail-to-rail, ~50 Ω channel resistance at the rails, 0.1 Ω DC output impedance; load regulation specified to ±5 mA at 3 V |
+| Power-on | Z option: zero scale and internal reference; the POR glitch is < 5 mV for a ≥ 1 ms supply ramp |
+
+What this means on the board:
+- **Max update rate** with SCK = ui_clk/2 = 43.75 MHz: 24 bits plus CS overhead = 51 aclk cycles = 583 ns, so **~1.72 MS/s**
+  (`dac_awg` defaults; see [DAC AWG](../rtl/dac_awg_arch.md)). Settling and slew limit the useful bandwidth to ~100 kHz.
+- **Power-down puts −3.3 V on AOUT**: with the DAC pulled to 0 V, `V_amp = 0 − 3.3 V`. It does not give 0 V out.
+- VCC-reference mode (the intended design, above): the DAC output must reach `DAC_VDD` at code 4095. It is
+  rail-to-rail and its load is the amp's high-Z +IN, so headroom is fine. Full-scale error can make the top codes
+  limit at VCC (datasheet p. 16).
+  > [!unverified] Whether the ADA4899-1 on ±4.5 V swings to ±3.3 V (its output swing vs rails is not in
+  > `docs/`) (2026-12-05 20:40 UTC). The full ±3.3 V range depends on it: check its datasheet or measure.
 
 ## Known issues / errata
-- Asymmetric output (−3.3…+1.7 V) set by tying R600 to `DAC_VDD`. For rev B consider a mid-scale reference
-  (e.g. 1.25 V) on R600 to get a symmetric ±2.5 V range. Not yet in [errata](errata.md).
 - No reconstruction filter between the DAC and the BNC (zero-order-hold images reach the output).

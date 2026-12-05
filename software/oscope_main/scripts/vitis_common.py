@@ -54,6 +54,13 @@ APP_BUILD_OPTIONS = {
         "lmb_bss": True,
         "stack_in_lmb": True,
     },
+    "dac_awg_demo": {
+        "extra_files": [
+            ("fpga/shared_ip/dac_awg/rdl/out/dac_awg_regs.h",
+             "make -C fpga/shared_ip/dac_awg regs"),
+        ],
+        "opt_level": "-O2",
+    },
 }
 
 

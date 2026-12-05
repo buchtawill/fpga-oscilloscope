@@ -348,3 +348,20 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
   (160 kΩ) worse. Check: range 4 (/1, bypasses divider) with <=2 Vpp at 1 MHz should keep amplitude.
 - Fix direction (rev B / rework): compensated attenuator (equal R·C per leg, trimmer). User will simulate
   in LTspice (board/analog-sim/Simulation/attenuator.asc). Not verified yet.
+
+## [2026-12-05 20:25 UTC] build | dac_awg core + generic spi_master, unit sim
+- Request: verify the LTC2630 numbers against docs/ltc2630fg_dac.pdf, implement fpga/shared_ip/dac_awg (RTL + RDL + xsim TB) with a reusable SPI master; no BD changes yet.
+- Why: AOUT waveform generator, verified at unit level before BD integration.
+- Did: datasheet facts into pcb/dac_ltc2630.md (all confirmed; new: power-down = -3.3 V at AOUT, VCC-ref mode = symmetric ±3.3 V); dac_awg (pacer, DDS 4096x16, AXIS stream, gain/offset, ltc2630_ctrl) + common/rtl/spi_master.sv; TB with a datasheet-timing LTC2630 model; pages rtl/dac_awg_arch.md, rtl/dac_awg_verif.md.
+- Findings: regress 31/31 (clean build), 10/11 mutations caught (1 equivalent), OOC WNS +2.968 ns (670 LUT, 2 RAMB36, 2 DSP); TB found 3 RTL bugs (SCK moving with the CS fall on a CPOL change, WT_ADDR not wrapping, time-0 X on the external ack).
+
+## [2026-12-05 20:40 UTC] edit | dac_awg: VCC reference is the default (±3.3 V at AOUT)
+- Request: the user confirmed the VCC reference is the intended design (full ±3.3 V range).
+- Why: with R600 tied to DAC_VDD, only VCC as reference gives a symmetric, ratiometric output with 0 V at code 2048.
+- Did: RDL DAC_CFG.REF_VCC reset 1, OFFSET reset 2048; power-up is now 0111 then 0011+2048; test_powerup / test_dac_cfg updated; regress 21/21. pcb/dac_ltc2630.md, rtl/dac_awg_arch.md, status updated.
+
+## [2026-12-05 21:15 UTC] build | dac_awg in the block design + dac_awg_demo app
+- Request: add dac_awg to the oscope_main BD (irq disconnected) and write a DAC demo app (3 waveforms, log freq sweep, amplitude sweeps).
+- Why: first hardware test of the AWG; ADC and DAC are verified separately before any AOUT -> AIN loopback.
+- Did: BD edit (dac_awg_0 @ 0x44A2_0000, M07, pins G1/G2/F4 IOB), oscope_main.xdc, oscope_top_project.tcl + Makefile (dac_awg regs); spi_master output flops for IOB packing (re-simulated); bitstream WNS +0.271 ns; make bdtcl; apps/dac_awg_demo + vitis_common.py entry.
+- Findings: module-ref RTL edits need update_module_reference before rebuilding (else the stale OOC result is reused).

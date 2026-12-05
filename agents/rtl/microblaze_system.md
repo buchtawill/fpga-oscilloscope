@@ -1,7 +1,7 @@
 ---
 title: MicroBlaze System
 area: rtl
-updated: 2026-11-30 05:20 UTC
+updated: 2026-12-05 21:15 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, fpga/oscope_main/oscope_main_proj/oscope_main_proj.runs/impl_1/, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd]
 ---
 # MicroBlaze system (`design_1`)
@@ -29,6 +29,7 @@ All AXI runs on MIG `ui_clk` (87.504375 MHz) except the VDMA (148.5 MHz pixel cl
 | `axi_gpio_vid` + `vid_dbg_concat` | vid_out status register (inputs only, 2 ch), see [video pipeline](video_pipeline.md) | 0x4000_0000 |
 | `vid_blank_gate_0` | blanks pixels outside active video | |
 | `trig_in_zero`, `xlconstant_0` | ties (no trigger pin; video clock enables) | |
+| `dac_awg_0` | module ref `dac_awg_wrapper` (added 2026-12-05 20:52 UTC, `axi_periph` M07, NUM_MI 8), ui_clk; pins `dac_cs_n` G1, `dac_sck` G2, `dac_sdi` F4 (IOB); `s_axis` tied off (`dac_axis_tvalid_zero` / `dac_axis_tdata_zero`), `irq` and `sync` unconnected (user, 2026-12-05). See [DAC AWG](dac_awg_arch.md) | 0x44A2_0000 (4 KB) |
 
 Software: [Vitis flow](../sw/vitis_flow.md). Build: [build flow](build_flow.md).
 2023 archived projects used MicroBlaze classic 11.0 + one SmartConnect ([legacy IP](legacy_ip.md)).
@@ -87,6 +88,8 @@ FAST mode, `C_USE_INTERRUPT=2`), so several sources need `axi_intc`. Currently N
 Routed (2026-11-27): WNS +0.193 ns, WHS +0.025 ns, 19,480 LUT (60%), 20,798 FF, 28.5 RAMB36, 7 DSP.
 Routed (2026-11-29 18:55 UTC, + waveform gen, video debug GPIO, stream monitor, VDMA on 148.5 MHz): WNS +0.180 ns,
 20,386 LUT (62.5%), 38.5 BRAM tiles.
+Routed (2026-12-05 21:10 UTC, + `dac_awg_0`, dac-awg branch, LMB still 16 KB): WNS +0.271 ns, WHS +0.022 ns, 22,698 LUT (69.6%),
+24,962 FF, 39 BRAM tiles; DAC pins in IOB flops (14 IOB FFs total). Not on hardware.
 Routed (2026-11-29 19:28 UTC, cleanup build: VDMA burst 8/64-bit/512 on 148.5 MHz, stream monitor + its 2 GPIOs removed, `axi_periph` NUM_MI 7, vid status GPIO + blank gate kept): WNS +0.549 ns, WHS +0.010 ns, 19,907 LUT (61.1%), 30 BRAM tiles (29 RAMB36 + 2 RAMB18). Pending hardware validation.
 > [!unverified] `report_cdc` not reviewed for the new adc_clk crossings in the full design.
 

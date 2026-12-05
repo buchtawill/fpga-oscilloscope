@@ -1,7 +1,7 @@
 ---
 title: Build Flow
 area: rtl
-updated: 2026-11-30 04:53 UTC
+updated: 2026-12-05 21:15 UTC
 sources: [fpga/oscope_main/, fpga/shared_ip/, fpga/archive/]
 ---
 # Build flow
@@ -57,6 +57,9 @@ fpga/
   (file-read failures in Vivado's own data dir; antivirus/file locking unverified).
   > [!unverified] Untried fixes: `config_ip_cache -disable_cache`, or `generate_target` +
   > serial OOC runs in `export_bitstream.tcl` before `launch_runs`.
+- **Module-reference RTL edits are not picked up by `make bitstream`** (2026-12-05 21:00 UTC): the module ref
+  keeps its old OOC result (identical WNS/utilization after an RTL change). Run `update_module_reference
+  [get_ips design_1_<cell>_0]` in the project first (batch Tcl), then rebuild.
 - Module-reference interface params are cached in `oscope_main_proj.gen/sources_1/bd/mref/<module>/component.xml`.
   After changing `X_INTERFACE_PARAMETER` attributes, delete that dir (BD closed) or the old values stay.
 - Don't hardcode `FREQ_HZ` in module-ref attributes: MIG `ui_clk` is 87,504,375 Hz, not 87.5 MHz

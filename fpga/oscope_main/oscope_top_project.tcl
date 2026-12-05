@@ -224,6 +224,13 @@ foreach f [list $rdl_out/ad9215_capture_regs_pkg.sv $rdl_out/ad9215_capture_regs
 }
 # *.mem: sine table for ad9215_sine_lut ($readmemh); without it the ROM synthesizes to zeros
 set rtl [concat $rtl [glob $shared/ad9215_capture/rtl/*.v $shared/ad9215_capture/rtl/*.sv $shared/ad9215_capture/rtl/*.mem]]
+# dac_awg: RTL + PeakRDL regblock (spi_master comes from common/ above)
+set rdl_out $shared/dac_awg/rdl/out
+foreach f [list $rdl_out/dac_awg_regs_pkg.sv $rdl_out/dac_awg_regs.sv] {
+  if {![file exists $f]} { error "$f missing: run `make -C ../shared_ip/dac_awg regs`" }
+  lappend rtl $f
+}
+set rtl [concat $rtl [glob $shared/dac_awg/rtl/*.v $shared/dac_awg/rtl/*.sv]]
 add_files -norecurse -fileset [get_filesets sources_1] $rtl
 update_compile_order -fileset sources_1
 
