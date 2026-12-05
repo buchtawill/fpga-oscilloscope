@@ -1,7 +1,7 @@
 ---
 title: ad9215_capture architecture
 area: rtl
-updated: 2026-12-05 18:07 UTC
+updated: 2026-12-05 21:05 UTC
 sources: [fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_capture_pkg.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_test_src.sv, fpga/shared_ip/ad9215_capture/rtl/ad9215_sine_lut.sv, fpga/shared_ip/ad9215_capture/scripts/gen_sine_lut.py]
 ---
 # ad9215_capture architecture
@@ -86,7 +86,7 @@ unchanged (COMPLETE). Any abort: no REC_DONE, REC_COUNT/seq/REC_* unchanged.
 | 0x08 | CTRL | ARM, ABORT, FORCE_TRIG (pulses), CONTINUOUS, OHSHIT_LOWZ_CLAMP (default 0) |
 | 0x0C | STATUS | ACQ_STATE, ADC_READY, AFE_SETTLING, ARM_PENDING, BUSY |
 | 0x10 / 0x14 | IRQ_STATUS / IRQ_ENABLE | REC_DONE, TRIG, OVR (W1C); ERR = OR of ERR_STATUS (read-only) |
-| 0x18 | ADC_CTRL | PDWN, OFFSET_BIN |
+| 0x18 | ADC_CTRL | PDWN, OFFSET_BIN (reset **0** = two's complement since 2026-12-05 21:05 UTC: the rev A board's AD9215 outputs two's complement, HW-verified) |
 | 0x1C | WAKE_CYCLES.ACLK_CYCLES | default 700,000 (8.0 ms at 87.5 MHz aclk) |
 | 0x20 | AFE | GAIN[1:0], ATTEN[1:0], K_50OHM, K_ACCPL_N |
 | 0x24 | SETTLE_CYCLES.ACLK_CYCLES | default 500,000; started by any AFE write or the low-Z clamp |
@@ -194,7 +194,8 @@ ad9215_capture_wrapper.v -> ad9215_capture
   open it, the ROM is all zero and pattern 10 is DC at the offset (only a synth $readmem warning).
   An existing `oscope_main_proj` needs both files added. No port / BD change.
   `scripts/ooc_synth.tcl` needs `auto_detect_xpm` or XPM CDC constraints are not applied.
-> [!unverified] `K_50OHM_ON` polarity vs schematic. ADC/AFE I/O timing not constrained yet
+> `K_50OHM_ON = 1` agrees with the schematic (NPN2 non-inverting, K3 reed normally open as drawn; derived 2026-12-05 20:35 UTC, contact form not checked on hardware, see [front end](../pcb/analog_front_end.md)). The AFE reset value (GAIN = 0) disables both ADA4899 buffers: write GAIN = 1 or 2.
+> [!unverified] ADC/AFE I/O timing not constrained yet
 > (fine by margin at 50 MSPS; 100 MSPS needs input delays / phase-shifted clock or IDELAY).
 
 ## Decisions (2026-11-26)

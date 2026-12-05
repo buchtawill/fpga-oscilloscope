@@ -1,10 +1,10 @@
 # Build variants: one app built a second time from another app's sources with extra defines.
 # Read by the Makefile (app list, source dependencies) and scripts/vitis_common.py (build).
 # Format: <variant_name> <source_app> <DEFINE[=value]>...   (inherits the source app's build options)
-oscope_self_test_draw_only  oscope_self_test  APP_DRAW_ONLY=1
-oscope_self_test_no_draw  oscope_self_test  APP_NO_DRAW=1
-oscope_self_test_draw_slow  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U
-oscope_self_test_ddr_stress  oscope_self_test  APP_DDR_STRESS=1
-oscope_self_test_draw_slow_probe  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1
-oscope_self_test_draw_slow_nofb  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_NO_FB_WRITES=1
-oscope_self_test_draw_slow_lmb  oscope_self_test  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_HOT_IN_LMB=1
+oscope_main_app_draw_only  oscope_main_app  APP_DRAW_ONLY=1
+oscope_main_app_no_draw  oscope_main_app  APP_NO_DRAW=1
+oscope_main_app_draw_slow  oscope_main_app  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U
+oscope_main_app_ddr_stress  oscope_main_app  APP_DDR_STRESS=1
+oscope_main_app_draw_slow_probe  oscope_main_app  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1
+oscope_main_app_draw_slow_nofb  oscope_main_app  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_NO_FB_WRITES=1
+oscope_main_app_draw_slow_lmb  oscope_main_app  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_HOT_IN_LMB=1

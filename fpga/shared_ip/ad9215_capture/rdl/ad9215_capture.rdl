@@ -89,7 +89,7 @@ addrmap ad9215_capture_regs {
     reg {
         name = "ADC control";
         field { desc = "Drive AD9215 PDWN high (standby). Starts the wake timer when cleared."; } PDWN[0:0] = 0;
-        field { desc = "1: ADC outputs offset binary (board MODE strap), invert MSB to get two's complement"; } OFFSET_BIN[1:1] = 1;
+        field { desc = "1: ADC outputs offset binary, invert MSB to get two's complement. 0: ADC outputs two's complement (rev A board as assembled, HW-verified 2026-12-05)"; } OFFSET_BIN[1:1] = 0;
     } ADC_CTRL @ 0x18;
 
     reg {

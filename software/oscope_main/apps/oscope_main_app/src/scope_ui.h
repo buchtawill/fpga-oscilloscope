@@ -75,6 +75,10 @@ typedef struct {
 	float    volts_per_div;
 	int      trig_level_code;
 	int      trig_auto;
+	int      src_adc;            /* 1: ADC input (range line), 0: test source (freq / P2P lines) */
+	unsigned afe_range;          /* ADC source: range index, label ("+-20 V") and relay settings */
+	const char *afe_label;
+	int      afe_50ohm, afe_ac;
 	float    src_freq_hz;        /* test source setting (label only) */
 	uint32_t src_p2p_codes;
 	int      trace_thickness;    /* 1 or 2 */

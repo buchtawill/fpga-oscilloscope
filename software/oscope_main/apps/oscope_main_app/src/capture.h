@@ -10,6 +10,15 @@
 #include <stdint.h>
 
 typedef struct {
+	/* sample source (run_src_adc(), MODE=): 1 = ADC passthrough (TEST_CTRL.PATTERN_SELECT = 0, ADC_CTRL / AFE programmed),
+	 * 0 = test generator below */
+	int      src_adc;
+	/* analog front end (ADC source): AFE register fields, see calib.h / analog_front_end.md */
+	uint32_t afe_gain;          /* GAIN[1:0]: 1 = x1, 2 = x2 */
+	uint32_t afe_k1k0;          /* ATTEN[1:0] = {K1, K0} */
+	int      afe_50ohm;         /* K_50OHM: 1 = 50 ohm termination relay closed */
+	int      afe_ac_coupled;    /* 1 = AC coupling (K_ACCPL_N = 0) */
+	int      lowz_clamp;        /* CTRL.OHSHIT_LOWZ_CLAMP, kept set by capture_start() */
 	/* test source (pattern 8-10 generator) */
 	uint32_t pattern;
 	uint32_t f_adc_hz;
@@ -34,6 +43,12 @@ typedef struct {
 int      capture_init(capture_info_t *info);              /* ID check; 0 = ok */
 /* Program everything (does not arm). Returns 0, or -1 if the config does not fit. */
 int      capture_configure(const capture_cfg_t *cfg, capture_info_t *info);
+/*
+ * ADC source only, after capture_configure(): wait for STATUS.ADC_READY and the end of the relay
+ * settle timer (AFE_SETTLING), then extra_settle_ms more. 0 = ready, -1 = timeout (error logged
+ * with STATUS / ERR_STATUS). Call before capture_start().
+ */
+int      capture_adc_wait_ready(uint32_t timeout_ms, uint32_t extra_settle_ms);
 /* TEST_PHASE_INC = round(f_out * 2^32 / f_adc). */
 uint32_t capture_phase_inc(uint32_t f_out_hz, uint32_t f_adc_hz);
 /* Clear errors / IRQ flags, then CTRL = CONTINUOUS | ARM (or a single ARM). */

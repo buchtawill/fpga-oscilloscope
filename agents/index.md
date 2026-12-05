@@ -31,4 +31,4 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 
 ## Software (`sw/`)
 - [Vitis flow](sw/vitis_flow.md): scripted oscope_main Vitis workspace, XSA handoff, color_bars + ddr_test apps, JTAG image loader (color_bar_image)
-- [oscope_self_test](sw/oscope_self_test.md): full-datapath self-test app architecture: modules, DDR map, register settings, trace drawing, timing budget
+- [oscope_main_app](sw/oscope_main_app.md): full-datapath scope app (run-time MODE self_test|real; was oscope_self_test) architecture: modules, DDR map, register settings, trace drawing, timing budget

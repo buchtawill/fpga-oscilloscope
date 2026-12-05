@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate src/font8x13.c from the X.org misc-fixed 8x13B PCF font (public domain).
 
-    .venv/bin/python apps/oscope_self_test/tools/gen_font.py [PCF] [OUT.c]
+    .venv/bin/python apps/oscope_main_app/tools/gen_font.py [PCF] [OUT.c]
 
 Default PCF: /usr/share/fonts/X11/misc/8x13B.pcf.gz (xfonts-base). The script refuses a font
 whose COPYRIGHT property is not the misc-fixed public-domain notice, so the output stays

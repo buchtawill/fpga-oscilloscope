@@ -1,5 +1,5 @@
 /*
- * scope_ui.c - oscilloscope screen (see scope_ui.h and agents/sw/oscope_self_test.md).
+ * scope_ui.c - oscilloscope screen (see scope_ui.h and agents/sw/oscope_main_app.md).
  */
 #include <string.h>
 #include "scope_ui.h"
@@ -229,7 +229,7 @@ static void draw_bottom_labels(const scope_ui_t *ui)
 
 	fmt_init(&f, buf, sizeof(buf));
 	fmt_str(&f, "CH1 ");
-	fmt_fixed(&f, ui->cfg.volts_per_div, 2, 0);
+	fmt_fixed(&f, ui->cfg.volts_per_div, 3, 0);
 	fmt_str(&f, " V/div");
 	x += gfx_text(&ui->fb, x, y, fmt_cstr(&f), SCOPE_COL_TRACE, GFX_TRANSPARENT, SCOPE_TEXT_SCALE);
 
@@ -461,24 +461,37 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 	int r = 0;
 
 	SCOPE_PROBE(SCOPE_STAGE_PANEL, 0);
-	panel_line(ui, r++, "FPGA OSCOPE  SELF TEST", SCOPE_COL_HEAD);
-	panel_line(ui, r++, "sine>DMA>DDR>CPU>VDMA>VGA", SCOPE_COL_DIM);
+	panel_line(ui, r++, cfg->src_adc ? "FPGA OSCOPE  REAL (ADC)" : "FPGA OSCOPE  SELF TEST", SCOPE_COL_HEAD);
+	panel_line(ui, r++, cfg->src_adc ? "ADC>DMA>DDR>CPU>VDMA>VGA" : "sine>DMA>DDR>CPU>VDMA>VGA",
+		   SCOPE_COL_DIM);
 	r++;
 
 	panel_line(ui, r++, "SETTINGS", SCOPE_COL_HEAD);
 	label(&f, buf, sizeof(buf), "Source");
-	fmt_str(&f, st->src_name ? st->src_name : "sine");
-	fmt_char(&f, ' ');
-	fmt_freq(&f, cfg->src_freq_hz);
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
-	label(&f, buf, sizeof(buf), "");
-	fmt_u32(&f, cfg->src_p2p_codes, 0);
-	fmt_str(&f, " codes = ");
-	fmt_fixed(&f, (float)cfg->src_p2p_codes * CAL_VOLTS_PER_CODE, 2, 0);
-	fmt_str(&f, " Vpp");
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+	if (cfg->src_adc) {
+		fmt_str(&f, "ADC (BNC input)");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		label(&f, buf, sizeof(buf), "Range");
+		fmt_u32(&f, cfg->afe_range, 0);
+		fmt_str(&f, ": ");
+		fmt_str(&f, cfg->afe_label);
+		fmt_str(&f, cfg->afe_50ohm ? ", 50R " : ", 1M ");
+		fmt_str(&f, cfg->afe_ac ? "AC" : "DC");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+	} else {
+		fmt_str(&f, st->src_name ? st->src_name : "sine");
+		fmt_char(&f, ' ');
+		fmt_freq(&f, cfg->src_freq_hz);
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		label(&f, buf, sizeof(buf), "");
+		fmt_u32(&f, cfg->src_p2p_codes, 0);
+		fmt_str(&f, " codes = ");
+		fmt_fixed(&f, (float)cfg->src_p2p_codes * CAL_VOLTS_PER_CODE, 2, 0);
+		fmt_str(&f, " Vpp");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+	}
 	label(&f, buf, sizeof(buf), "Scale");
-	fmt_fixed(&f, cfg->volts_per_div, 2, 0);
+	fmt_fixed(&f, cfg->volts_per_div, 3, 0);
 	fmt_str(&f, " V/div");
 	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
 	label(&f, buf, sizeof(buf), "Time");

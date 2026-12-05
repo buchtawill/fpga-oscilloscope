@@ -1,18 +1,20 @@
 /*
- * oscope_self_test - full-datapath self test with an oscilloscope screen.
+ * oscope_main_app - full-datapath self test with an oscilloscope screen.
  *
  *   ad9215_capture test sine -> decimation -> trigger -> ring -> AXIS record
  *   -> axi_dma_adc S2MM -> DDR (ping-pong record buffers) -> MicroBlaze (parse, check,
  *   measure, draw) -> framebuffer -> VDMA -> 1080p60 VGA
  *
- * Architecture, register settings, DDR map, timing budget: agents/sw/oscope_self_test.md.
- * Print format: INFO/WARN/ERROR [oscope_self_test::function] message.
+ * Architecture, register settings, DDR map, timing budget: agents/sw/oscope_main_app.md.
+ * Print format: INFO/WARN/ERROR [oscope_main_app::function] message.
  */
 #include <string.h>
 #include "xil_io.h"
 #include "xil_cache.h"
 #include "sleep.h"
 #include "app_config.h"
+#include "runmode.h"
+#include "calib.h"
 #include "ddr_map.h"
 #include "log.h"
 #include "systime.h"
@@ -176,7 +178,8 @@ static void report(void)
 	uint32_t lost, regained;
 
 	fmt_init(&f, buf, sizeof(buf));
-	fmt_str(&f, "rec=");
+	fmt_str(&f, run_src_adc() ? "src=ADC" : "src=TEST");
+	fmt_str(&f, " rec=");
 	fmt_u32(&f, stats.records, 0);
 	fmt_str(&f, " wfm/s=");
 	fmt_fixed(&f, stats.wfm_per_s, 1, 0);
@@ -309,7 +312,14 @@ static void synth_record(uint32_t phase)
 
 int main(void)
 {
+	const int src_adc = run_src_adc();   /* g_run_mode, patched by run_app.tcl (MODE=) */
 	const capture_cfg_t cap_cfg = {
+		.src_adc = src_adc,
+		.afe_gain = cal_ranges[APP_AFE_RANGE].gain_ctl,
+		.afe_k1k0 = cal_ranges[APP_AFE_RANGE].k1k0,
+		.afe_50ohm = APP_AFE_50OHM,
+		.afe_ac_coupled = APP_AFE_AC_COUPLED,
+		.lowz_clamp = APP_AFE_LOWZ_CLAMP,
 		.pattern = APP_TEST_PATTERN,
 		.f_adc_hz = APP_F_ADC_HZ,
 		.test_freq_hz = APP_TEST_FREQ_HZ,
@@ -327,8 +337,13 @@ int main(void)
 		.sample_rate_hz = APP_SAMPLE_RATE_HZ,
 		.decim_factor = APP_DECIM_FACTOR,
 		.time_per_div_ns = APP_TIME_PER_DIV_NS,
-		.volts_per_div = APP_VOLTS_PER_DIV,
+		.volts_per_div = CAL_VOLTS_PER_DIV,
 		.trig_level_code = APP_TRIG_LEVEL_CODES,
+		.src_adc = src_adc,
+		.afe_range = APP_AFE_RANGE,
+		.afe_label = cal_ranges[APP_AFE_RANGE].label,
+		.afe_50ohm = APP_AFE_50OHM,
+		.afe_ac = APP_AFE_AC_COUPLED,
 		.trig_auto = APP_TRIG_AUTO,
 		.src_freq_hz = (float)APP_TEST_FREQ_HZ,
 		.src_p2p_codes = APP_TEST_P2P_CODES,
@@ -337,7 +352,7 @@ int main(void)
 	gfx_surface_t fb, bg;
 	uint64_t t, t_panel, t_report, t_win, t_armed, t_start;
 	uint64_t tk_panel, tk_report, tk_win, tk_timeout;
-#if !APP_DRAW_ONLY && APP_PATTERN_CYCLE
+#if !APP_DRAW_ONLY
 	static const struct { uint32_t pattern; const char *name; } pat_cycle[] = {
 		{ 10U, "sine" }, { 8U, "square" }, { 9U, "triangle" },
 	};
@@ -356,6 +371,10 @@ int main(void)
 	}
 #endif
 	INFO("full-datapath self test starting (7-seg %04x), CPU %u Hz", SEG_BOOT, (u32)HW_CPU_HZ);
+	if (!run_mode_valid())
+		WARN("unknown run mode word 0x%08x, using self_test", (u32)g_run_mode);
+	INFO("run mode %s (g_run_mode 0x%08x)", src_adc ? "real (ADC)" : "self_test (test source)",
+	     (u32)g_run_mode);
 	systime_init();
 #if APP_DDR_STRESS
 	stress_run();   /* never returns: own framebuffer, own video start */
@@ -395,6 +414,17 @@ int main(void)
 		halt(SEG_FAIL_CAP, "capture did not stop");
 	if (capture_configure(&cap_cfg, &cap_info) != 0)
 		halt(SEG_FAIL_CAP, "capture config rejected");
+	if (src_adc) {
+		/* ADC wake + relay settle before ARM (ARM would also wait in hardware: this gives a message). */
+		if (capture_adc_wait_ready(APP_ADC_READY_TIMEOUT_MS, APP_AFE_EXTRA_SETTLE_MS) != 0)
+			halt(SEG_FAIL_CAP, "ADC / AFE not ready");
+		INFO("sample source ADC, range %d (%s full scale = %u mV pp, %u uV/code, uncalibrated), %s, %s",
+		     APP_AFE_RANGE, CAL_RANGE->label, (u32)(CAL_RANGE->fs_vpp * 1000.0f + 0.5f),
+		     (u32)(CAL_RANGE->volts_per_code * 1e6f + 0.5f), APP_AFE_50OHM ? "50R" : "1M",
+		     APP_AFE_AC_COUPLED ? "AC" : "DC");
+	} else {
+		INFO("sample source: test generator");
+	}
 	if (acquisition_start(cur) != 0)
 		halt(SEG_FAIL_CAP, "DMA arm failed");
 	INFO("continuous acquisition started: %u-sample records (%u bytes), buffers 0x%08x / 0x%08x",
@@ -409,10 +439,10 @@ int main(void)
 	tk_win = systime_us_to_ticks(APP_RATE_WINDOW_MS * 1000U);
 	tk_timeout = systime_us_to_ticks(APP_RECORD_TIMEOUT_US);
 	t_start = t_panel = t_report = t_win = t_armed = systime_now();
-#if !APP_DRAW_ONLY && APP_PATTERN_CYCLE
+#if !APP_DRAW_ONLY
 	tk_pattern = systime_us_to_ticks(APP_PATTERN_PERIOD_MS * 1000U);
 	t_pattern = t_start;
-	stats.src_name = pat_cycle[0].name;   /* APP_TEST_PATTERN (sine) set by capture_configure */
+	stats.src_name = src_adc ? "ADC" : pat_cycle[0].name;   /* APP_TEST_PATTERN (sine) set by capture_configure */
 #endif
 
 	for (;;) {
@@ -488,8 +518,8 @@ int main(void)
 
 		/* Housekeeping: pattern cycle, rate window, panel, UART report. */
 		t = systime_now();
-#if !APP_DRAW_ONLY && APP_PATTERN_CYCLE
-		if (t - t_pattern >= tk_pattern) {
+#if !APP_DRAW_ONLY
+		if (!src_adc && APP_PATTERN_CYCLE && t - t_pattern >= tk_pattern) {
 			pat_idx = (pat_idx + 1U) % (sizeof(pat_cycle) / sizeof(pat_cycle[0]));
 			capture_set_pattern(pat_cycle[pat_idx].pattern);
 			stats.src_name = pat_cycle[pat_idx].name;
@@ -511,7 +541,9 @@ int main(void)
 		}
 		if (t - t_report >= tk_report) {
 			report();
+#if APP_VIDEO_DEBUG
 			video_print_status("periodic");   /* ~20 ms sample: vid_out lock under load */
+#endif
 			t_report = systime_now();
 		}
 	}

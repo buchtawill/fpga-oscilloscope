@@ -323,3 +323,19 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Request: find where in a draw_slow record vid_out loses lock and whether DDR data traffic (not fb stores) is the cause.
 - Why: draw_slow loses lock once per record, but the same store patterns in the stress test never do.
 - Did: APP_LOCK_PROBE (per-column lock poll hook), APP_NO_FB_WRITES (GFX_TRACE_PX2 = empty asm), APP_HOT_IN_LMB (span/flag tables + synth buffer in LMB via .bss.lmb; lscript patch in vitis_common.py); 3 variants + 5 existing build, 0 app warnings, host test passes; LMB 15,024/16,384 B, stack stays DDR; not on HW.
+
+## [2026-12-05 20:35 UTC] build | AFE ranges from the schematic; oscope_self_test switched to the ADC
+- Request: derive the AFE full-scale ranges from the schematic and make the self test use the ADC (AFE range, bring-up, per-range volts).
+- Why: first step toward real signals; the test source hid that the relays / buffer select / volts scale were never traced.
+- Did: traced BNC -> K4/K3 -> divider K1/K0 -> ADA4899 (x1/x2, enabled by 74HC04/08) -> AD8132 (gain 1) -> AD9215: 6 ranges 40..1 Vpp (analog_front_end.md). App: `APP_SAMPLE_SOURCE_ADC`/`APP_AFE_RANGE`, `capture_adc_wait_ready`, `cal_ranges[]` in calib.h, panel/V-div per range; new variant `oscope_self_test_testsrc`; host test runs ADC + test-source configs. All 9 apps build, 0 app warnings; not on HW.
+- Findings: AFE reset (GAIN 0) disables both buffers; ADC SENSE resistors R3/R4 are OMIT (BOM conflict); 50 ohm R606 is 0805, only for the low ranges; no divider compensation.
+
+## [2026-12-05 21:10 UTC] build | oscope_self_test -> oscope_main_app, run-time MODE (self_test|real)
+- Request: rename the app and pick the sample source at run time instead of a compile switch / `_testsrc` variant.
+- Why: one ELF for both the synthetic test source and the real ADC; `make run APP=oscope_main_app MODE=<self_test|real>` (default self_test).
+- Did: git mv app dir + wiki page (all refs, variants.txt, APP_BUILD_OPTIONS, log prefixes; old log entries keep the old name); `runmode.[ch]` `g_run_mode` (.data, magic `0x4D4F440n`), `run_app.tcl mode=` writes it via `nm` address after `dow`; Makefile MODE per APP (color_bar_image keeps auto|running|halt); removed `APP_SAMPLE_SOURCE_ADC`, `_testsrc`. 8 apps/variants build, 0 app warnings; host test passes in both modes; Tcl checked with a mocked xsdb (mwr 0x8000b90c = nm address). Not run on HW. Stale `workspace/oscope_self_test*` dirs are old build products.
+
+## [2026-12-05 21:05 UTC] edit | ad9215_capture: ADC_CTRL.OFFSET_BIN reset 1 -> 0
+- Why: HW showed the rev A AD9215 outputs two's complement (offset-binary decode read ~-507 codes at 0 V);
+  the reset value should match the board so a fresh bitstream decodes correctly without SW setup.
+- Did: RDL reset 0, regs regenerated, TB shadow default 0; regress 25/25 PASS. Takes effect at the next bitstream.

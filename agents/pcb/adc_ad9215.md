@@ -1,7 +1,7 @@
 ---
 title: ADC (AD9215)
 area: pcb
-updated: 2026-12-05 19:34 UTC
+updated: 2026-12-05 21:00 UTC
 sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRUZ-65.lbr, fpga/archive/adc_bringup/src/hdl/adc_fsm.v, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # AD9215 ADC
@@ -28,7 +28,7 @@ sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRU
 | `ADC0_CLK` | B4 (`IO_L4P_T0_35`) | FPGA **drives** the sample clock, 24.9 ohm series R316. XDC `adc_clk_out` (oscope_main.xdc, 2026-11-27; schematic + Vivado PIN_FUNC checked). |
 | `ADC0_PDWN` | A4 (`IO_L3N_T0_DQS_AD5N_35`) | 15k **pull-up to +3V3** (R650): the ADC stays in standby unless the FPGA drives PDWN low. XDC `adc_pdwn` (oscope_main.xdc, 2026-11-27). |
 | `ADC0_D[9:0]`, `ADC0_OR` | see `fpga/oscope_main/src/constraints/oscope_main.xdc` | bank 35 |
-| `MODE` | strapped | 470 ohm to GND / 1k to AVDD gives about 0.33 AVDD, so **offset binary, DCS enabled** (datasheet Table 9) |
+| `MODE` | strapped | 470 ohm to GND / 1k to AVDD gives about 0.33 AVDD, so **offset binary, DCS enabled** (datasheet Table 9). **HW (2026-12-05 21:00 UTC): the ADC actually outputs two's complement** (offset-binary decode read ~-507 codes at 0 V; `ADC_CTRL.OFFSET_BIN=0` fixed it). The strap as assembled differs from this reading (resistors swapped or MODE ~2/3 AVDD): check the board. SW sets OFFSET_BIN=0 (`APP_ADC_OFFSET_BIN`). |
 | `DRVDD` | +3V3 | |
 
 `LTC2630` (U5) drives `DACOUT` (the DAC-out BNC via IC600), not an AFE offset ([DAC output](dac_ltc2630.md)). There is no
@@ -43,6 +43,7 @@ FPGA-controlled input offset.
 - Offset binary: code 512 = 0 V differential. Full scale is 2 V p-p (VREF = 1 V).
   Two's complement is offset binary with the MSB inverted.
 - Gain/reference error up to about +/-35 mV on VREF, so each board needs volts calibration.
+> [!conflict] `SENSE` (pin 3) connects only to R3 (to VREF) and R4 (to GND): the schematic value and `board/fab/reva/bom-041123.xlsx` say both are OMIT (SENSE floats), `reva_artix_bom.csv` says 15k each (which would make VREF = 1 V). VREF = 1 V (2 Vpp) is assumed everywhere; 0.5 V (1 Vpp) would halve every full scale in the [front end table](analog_front_end.md). Measure the VREF pin (checked 2026-12-05 20:35 UTC).
 
 ## Open questions
 > [!unverified] SNR above a few MHz input is probably limited by FPGA clock jitter (MMCM + bank

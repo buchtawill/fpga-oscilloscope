@@ -1,5 +1,5 @@
 /*
- * ddr_map.h - fixed DDR buffers and hardware bases used by oscope_self_test.
+ * ddr_map.h - fixed DDR buffers and hardware bases used by oscope_main_app.
  * DDR: 256 MB at 0x8000_0000 (mig_7series_0); the ELF is linked at the
  * start of DDR (default lscript.ld), everything below lives well above it.
  */

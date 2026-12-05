@@ -157,7 +157,7 @@ package tb_pkg;
     // ================================================================ ADC pin monitor
     class adc_monitor;
         virtual pins_if vif;
-        bit             offset_bin = 1'b1;  // shadow of ADC_CTRL.OFFSET_BIN (conversion)
+        bit             offset_bin = 1'b0;  // shadow of ADC_CTRL.OFFSET_BIN (conversion)
         bit [11:0]      hist[$];            // {invalid, or, code[9:0] (two's complement)}
         longint         psum[$];            // prefix sums over hist (size hist + 1)
         int             por[$];

@@ -1,18 +1,31 @@
 ---
-title: oscope_self_test app (architecture)
+title: oscope_main_app (architecture)
 area: sw
-updated: 2026-12-05 19:38 UTC
-sources: [software/oscope_main/apps/oscope_self_test/, software/oscope_main/scripts/vitis_common.py, fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_readout.sv, fpga/oscope_main/src/bd/system_bd.tcl]
+updated: 2026-12-05 21:10 UTC
+sources: [software/oscope_main/apps/oscope_main_app/, software/oscope_main/scripts/vitis_common.py, fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_readout.sv, fpga/oscope_main/src/bd/system_bd.tcl]
 ---
-# `oscope_self_test`: full-datapath self test with a scope screen
+# `oscope_main_app`: full-datapath self test with a scope screen
 
-Bare-metal MicroBlaze V app (`software/oscope_main/apps/oscope_self_test`) that exercises the
+(Renamed from `oscope_self_test` 2026-12-05 21:10 UTC; old log entries keep the old name.)
+
+**Run mode (as of 2026-12-05 21:10 UTC, built + host-tested, pending HW):** one ELF, the sample source is chosen at run time:
+`make run APP=oscope_main_app MODE=<self_test|real>`, default **self_test** (`runmode.[ch]`).
+- `self_test`: ad9215_capture test generator (2 s sine/square/triangle cycle, "2 Vpp = 512 codes", 1 V/div): the old behaviour.
+- `real`: ADC passthrough (`TEST_CTRL.PATTERN_SELECT = 0`), AFE 1 Mohm / DC / `APP_AFE_RANGE`, per-range calibration. See *ADC mode*.
+- Mechanism: global `volatile uint32_t g_run_mode` in initialised `.data` (default `RUN_MODE_SELF_TEST` = `0x4D4F4400`; `real` =
+  `0x4D4F4401`; "MOD"+n magic). `run_app.tcl` looks the address up with `riscv64-unknown-elf-nm` (0x8000b90c in the 2026-12-05 build) and
+  `mwr`s the word after `dow`, before `con`, reads it back. Any other value: `WARN`, falls back to self_test. `CAL_VOLTS_PER_CODE/_DIV`
+  (calib.h) are run-time expressions of `run_src_adc()`. Boot log `INFO run mode ...`; panel title `FPGA OSCOPE  SELF TEST|REAL (ADC)`; UART report `src=TEST|ADC`.
+- The draw-only / stress variants have no capture: `run_src_adc()` is always 0 there, `MODE` is accepted (written) and ignored.
+- No compile switch any more (`APP_SAMPLE_SOURCE_ADC` and the `_testsrc` variant are gone); the JTAG write is the only selector.
+
+Bare-metal MicroBlaze V app (`software/oscope_main/apps/oscope_main_app`) that exercises the
 whole sample path of the [datapath](../rtl/datapath.md) with the
 [ad9215_capture](../rtl/ad9215_capture_arch.md) test sine, and shows it as an oscilloscope
 screen on the 1080p60 VGA output ([video pipeline](../rtl/video_pipeline.md)).
-Build / run: [Vitis flow](vitis_flow.md) (`make oscope_self_test`, user runs `make run APP=oscope_self_test`).
+Build / run: [Vitis flow](vitis_flow.md) (`make oscope_main_app`, user runs `make run APP=oscope_main_app [MODE=real]`).
 
-**Status (as of 2026-11-30 04:41 UTC):** prototype built (0 app warnings), host test passes, **not yet run on hardware**. See *Status*.
+**Status:** the test-source version ran on hardware (2026-11-30, see `status.md`); the run-mode build (2026-12-05 21:10 UTC, 0 app warnings, host test passes in both modes) and `MODE=real` are **not yet run on hardware**. See *Status*.
 
 ```
 ad9215_test_src (pattern 10, table sine 10 kHz, P2P 512)        adc_clk 50 MHz
@@ -28,9 +41,10 @@ ad9215_test_src (pattern 10, table sine 10 kHz, P2P 512)        adc_clk 50 MHz
 | Module | Files | Depends on | Xilinx headers? | Job |
 |---|---|---|---|---|
 | `app_config` | `app_config.h` | - | no | every tunable: f_adc, test sine, decimation, record length, trigger, timebase, V/div, colours, update periods |
-| `calib` | `calib.h` | - | no | **`CAL_VOLTS_PER_CODE`** (the one codes-to-volts constant, 2 V / 512 codes) |
+| `runmode` | `runmode.[ch]` | app_config | yes | `g_run_mode` word (patched by run_app.tcl), `run_mode_valid()`, `run_src_adc()` |
+| `calib` | `calib.h` | app_config, runmode | no | **`CAL_VOLTS_PER_CODE` / `CAL_VOLTS_PER_DIV`** (the one codes-to-volts place) and the AFE range table `cal_ranges[]` (ADC source: derived from the schematic, uncalibrated; test source: 2 V / 512 codes, 1 V/div) |
 | `ddr_map` | `ddr_map.h` | xparameters | yes | fixed DDR buffers (framebuffer, background copy, record buffers) |
-| `log` | `log.h` | xil_printf | yes | `INFO/WARN/ERROR [oscope_self_test::<func>]` macros |
+| `log` | `log.h` | xil_printf | yes | `INFO/WARN/ERROR [oscope_main_app::<func>]` macros |
 | `systime` | `systime.[ch]` | `rdtime` CSR | yes | 64-bit CPU-clock time (87.5 MHz `time` CSR, wrap-extended), us/ms helpers |
 | `video` | `video.[ch]` | XAxiVdma, axi_gpio_vid | yes | VDMA MM2S start (color_bars sequence), framebuffer geometry, one-line vid_out status |
 | `gfx` | `gfx.[ch]`, `font8x13.[ch]` | - | no | BGR24 surface: pixel, h/v line, rect, line (Bresenham), text (scale n, opaque/transparent), surface copy |
@@ -43,7 +57,7 @@ ad9215_test_src (pattern 10, table sine 10 kHz, P2P 512)        adc_clk 50 MHz
 | `main` | `main.c` | all | yes | boot code, init order, record loop, error counters, timing, UART report |
 
 Modules marked "no" include only `<stdint.h>`/`<string.h>` and their peers, so they compile on the
-host: `apps/oscope_self_test/test/` builds them with the host gcc into `host_sim`, which feeds a
+host: `apps/oscope_main_app/test/` builds them with the host gcc into `host_sim`, which feeds a
 synthetic record (same packet layout as the IP) through record -> measure -> scope_ui and writes
 the framebuffer as a PPM screenshot (layout check without hardware).
 
@@ -55,10 +69,30 @@ the framebuffer as a PPM screenshot (layout check without hardware).
   loops would be ~3-5x slower) and `_STACK_SIZE` to 0x4000 in the generated `lscript.ld`
   (template 0x400 = 1 KB).
 - Not tracked by the Makefile: a regenerated register header only reaches the app on the next app
-  rebuild (touch a file in `src/` or run `make oscope_self_test` after `make regs`).
+  rebuild (touch a file in `src/` or run `make oscope_main_app` after `make regs`).
 - Register access: `Xil_In32/Out32(base + offsetof(ad9215_capture_regs_t, REG))` plus the
   `_bm`/`_bp` field macros. Never dereference the generated struct: it is `__packed__`, so GCC
   would emit byte accesses on RV32.
+
+## ADC mode (`MODE=real`; as of 2026-12-05 21:10 UTC)
+Bring-up order in `main.c` (all before ARM): `capture_quiesce` -> `capture_configure` (ADC_CTRL = PDWN 0 + OFFSET_BIN 1 (the board strap);
+AFE register from the range table; TEST_CTRL.PATTERN_SELECT = 0; decim / trigger / lengths as before) ->
+`capture_adc_wait_ready(100 ms, +10 ms margin)` polls STATUS.ADC_READY and !AFE_SETTLING (error message with STATUS/ERR and halt
+`FA12` on timeout) -> DMA arm -> `capture_start`. There is no "ADC clock enable" bit: the ODDR clock to B4 runs from reset.
+ADC_READY needs the 8 ms wake timer from reset / PDWN release; the AFE write restarts the 5.7 ms relay settle timer.
+
+| Setting | Value (default) | Where |
+|---|---|---|
+| source | ADC passthrough | `g_run_mode` = real (the pattern cycle only runs in self_test mode) |
+| range | `APP_AFE_RANGE` 0 = least sensitive: k1k0 `00` (/20), GAIN 1 (x1): **+-20 V (40 Vpp), 39.06 mV/code**, 5 V/div | `calib.h` `cal_ranges[]`, table + derivation in [front end](../pcb/analog_front_end.md) |
+| input | 1 Mohm (`APP_AFE_50OHM 0`), DC (`APP_AFE_AC_COUPLED 0` -> K_ACCPL_N = 1), low-Z clamp off (`APP_AFE_LOWZ_CLAMP 0`; `CTRL.OHSHIT_LOWZ_CLAMP` kept by `capture_start`) | `app_config.h` |
+| trigger | rising, level 0 codes (= 0 V diff = code 512), hysteresis 8 codes, AUTO on | unchanged: no signal still draws a flat line |
+| screen | V/div = full scale / 8 so the 10-bit range fills the 8 divisions (0.977 px/code); panel shows `Source ADC (BNC input)`, `Range 0: +-20 V, 1M DC`, flow line `ADC>DMA>...`; UART report starts with `src=ADC`; `INFO` at start prints the range, full scale and uV/code | `scope_ui.c`, `main.c` |
+
+Range table (derived from the schematic, **uncalibrated**; the VREF = 1 V assumption is unverified): index 0..5 =
++-20, +-10, +-5, +-2.5, +-1, +-0.5 V, i.e. 40, 20, 10, 5, 2, 1 Vpp, V/code = full scale / 1024. `host_sim` checks the table against the
+gain chain (divider x buffer x AD8132 x ADC span). Host test: `make -C apps/oscope_main_app/test` builds one binary and runs it in both
+modes (`out/screen_real.ppm`, `out/screen_self_test.ppm`; also checks that bad `g_run_mode` words fall back to self_test).
 
 ## DDR layout (256 MB @ 0x8000_0000)
 | Address | Size | Use |
@@ -92,7 +126,7 @@ the CPU parses it.
 | auto timeout | AUTO_TIMEOUT | 12,500 samples (10 ms at 1.25 MS/s) | 100 periods without a trigger |
 | holdoff | HOLDOFF | 0 | |
 | mode | CTRL.CONTINUOUS = 1, then ARM | | capture of record k+1 overlaps the CPU work on record k (the readout simply waits on TREADY until S2MM is re-armed) |
-| ADC / AFE | ADC_CTRL, AFE untouched | reset values | test source does not need the AFE; ARM still waits for ADC_READY (wake 8 ms after reset) |
+| ADC / AFE | test source: ADC_CTRL, AFE untouched; ADC source: see *ADC mode* | reset values (test source) | the test source does not need the AFE; ARM still waits for ADC_READY (wake 8 ms after reset) |
 
 Start / stop: `capture_stop()` clears CONTINUOUS, pulses ABORT and, if a readout is still stuck on
 TREADY (e.g. a previous run left continuous mode on), arms the DMA on buffer A to drain the
@@ -171,7 +205,7 @@ centre (trigger), 250 px peak-to-peak (2 divisions). Panel: Vpp ~2.00 V (512 cod
 2.000 V; table rounding +-1 code), f ~10.000 kHz (nominal f_adc), mean ~0 V, min/max codes
 -256/+255 (or -256/+256), wfm/s a few hundred, all error counters 0, auto triggers 0.
 UART: init lines from each module, then every 2 s
-`INFO [oscope_self_test::report] rec=... wfm/s=... vpp=2.000V f=10000.0Hz ... err seq=0 chk=0 len=0 dma=0 tmo=0 auto=0`.
+`INFO [oscope_main_app::report] rec=... wfm/s=... vpp=2.000V f=10000.0Hz ... err seq=0 chk=0 len=0 dma=0 tmo=0 auto=0`.
 
 ## Open questions / risks
 - f_adc is taken as exactly 50 MHz (`clk_wiz_adc` from MIG `ui_addn_clk_1`, nominally 100 MHz;
@@ -182,17 +216,18 @@ UART: init lines from each module, then every 2 s
 - No vsync-synchronised drawing (vsync is only visible as an asynchronous GPIO bit); tearing
   possible when the trace moves.
 - AUTO_TIMEOUT unit (decimated vs full-rate samples) not checked on hardware; harmless either way.
-- `CAL_VOLTS_PER_CODE` is a user decision for the test source, not a calibration: replace with
-  per-range calibration once the AFE path is measured.
+- The test-source `CAL_VOLTS_PER_CODE` is a user decision, not a calibration. The ADC-source table is derived from the schematic (2026-12-05 20:35 UTC): replace with
+  measured per-range values (VREF error, divider tolerance, offsets; SENSE strap R3/R4 omitted) once the AFE path is measured. The AFE reset value disables both buffers, so a failed AFE write shows a flat line near mid-scale.
+- First HW step: run with nothing connected (BNC open): expect a flat line at ~0 V, then a known signal.
 - Interrupts (axi_intc In1 S2MM, In2 ad9215 REC_DONE) not used yet.
 
 ## Status
 | What | As of | Result |
 |---|---|---|
-| Vitis build `make oscope_self_test` (XSA of 2026-11-30 04:27 UTC) | 2026-11-30 04:39 UTC | OK, 0 warnings in app code (only the usual "LOAD segment with RWX" linker note); text 38,570 / data 1,816 / bss 34,368 B; one LOAD segment 0x8000_0000..0x8001_23C0; `-O2` confirmed on the compile lines; stack 0x4000 |
-| Host test `make -C apps/oscope_self_test/test` (gcc 11) | 2026-11-30 04:39 UTC | all checks pass: parse / length / stats-mismatch detection, Vpp 2.000 V, f within 2 Hz of the DDS value, diff update == fresh draw, re-drawing the same record writes 0 px, erase restores the background exactly, panel idempotent; `test/out/screen.ppm` reviewed (layout as above) |
+| Vitis build `make oscope_main_app` (XSA of 2026-11-30 04:27 UTC) | 2026-11-30 04:39 UTC | OK, 0 warnings in app code (only the usual "LOAD segment with RWX" linker note); text 38,570 / data 1,816 / bss 34,368 B; one LOAD segment 0x8000_0000..0x8001_23C0; `-O2` confirmed on the compile lines; stack 0x4000 |
+| Host test `make -C apps/oscope_main_app/test` (gcc 11) | 2026-11-30 04:39 UTC | all checks pass: parse / length / stats-mismatch detection, Vpp 2.000 V, f within 2 Hz of the DDS value, diff update == fresh draw, re-drawing the same record writes 0 px, erase restores the background exactly, panel idempotent; `test/out/screen.ppm` reviewed (layout as above) |
 | Host test after computed background + packed stores | 2026-12-05 18:00 UTC | all checks pass, additionally: `scope_ui_plot_bg_px` equals the bg surface at all 1251 x 1001 plot pixels; `gfx_write_bytes` / `gfx_put_px2` identical to byte stores for alignments 0..3, lengths 0..64; all 4 variants build, 0 app warnings |
-| Hardware | - | not run with the packed stores (user runs `make run APP=oscope_self_test_draw_only`, then `make run APP=oscope_self_test`) |
+| Hardware | - | not run with the packed stores (user runs `make run APP=oscope_main_app_draw_only`, then `make run APP=oscope_main_app`) |
 
 Prototype-quality: polled loop (no interrupts), timing numbers are estimates, error recovery
 (ABORT + DMA reset + re-arm) untested on hardware, no user controls (all settings compile-time in
@@ -200,17 +235,17 @@ Prototype-quality: polled loop (no interrupts), timing numbers are estimates, er
 parsing + self-checks, measurements, graticule, flicker-free trace update, panel.
 
 ## Draw-only variant (2026-11-30 05:28 UTC)
-`make run APP=oscope_self_test_draw_only` (`APP_DRAW_ONLY=1`, see [Vitis flow](vitis_flow.md) build
+`make run APP=oscope_main_app_draw_only` (`APP_DRAW_ONLY=1`, see [Vitis flow](vitis_flow.md) build
 variants): skips capture/DMA, feeds synthetic records (`synth_record()`, `APP_DRAW_ONLY_RATE_HZ`
 100, `APP_DRAW_ONLY_PHASE_STEP` 3) into measure + `scope_ui_trace_update`. The periodic
 `video_print_status` line (20 ms sample, verdict) runs in both builds.
 
 ## No-draw / draw-slow variants and video diagnostics (2026-12-05 17:52 UTC, built, not on HW)
-- `oscope_self_test_no_draw` (`APP_NO_DRAW=1`): same as the full app (capture, ping-pong DMA, parse,
+- `oscope_main_app_no_draw` (`APP_NO_DRAW=1`): same as the full app (capture, ping-pong DMA, parse,
   checks, measure, recovery, 2 s report) but `scope_ui_trace_update` is skipped (`px_changed=0`) and
   no periodic `scope_ui_panel_update`. The static screen is drawn once before `video_start()`, VDMA
   runs. Tests whether capture/DMA DDR traffic alone disturbs vid_out.
-- `oscope_self_test_draw_slow` (`APP_DRAW_ONLY=1`, `APP_DRAW_ONLY_RATE_HZ=2U`, now `#ifndef`-overridable):
+- `oscope_main_app_draw_slow` (`APP_DRAW_ONLY=1`, `APP_DRAW_ONLY_RATE_HZ=2U`, now `#ifndef`-overridable):
   2 synthetic records/s, so ~32 ms drawing then ~470 ms idle: shows whether vid_out re-locks when
   drawing pauses and whether a low drawing duty cycle survives.
 - `video_print_status()` also prints CH1 (`axi_gpio_vid` +0x0 = vid_out `status[31:0]`): `st=0x...`,
@@ -226,7 +261,7 @@ variants): skips capture/DMA, feeds synthetic records (`synth_record()`, `APP_DR
   Polling cannot catch single-cycle underflow pulses: the sticky bits can.
 - vid_out is in slave mode (HYSTERESIS 12, SYNC_LOCK_THRESHOLD 4): re-lock needs 4 clean frames (~67 ms).
 
-## DDR stress variant (`oscope_self_test_ddr_stress`; 32-bit phases HW-run 2026-12-05 18:13 UTC, narrow-store phases built 2026-12-05 18:16 UTC, not on HW)
+## DDR stress variant (`oscope_main_app_ddr_stress`; 32-bit phases HW-run 2026-12-05 18:13 UTC, narrow-store phases built 2026-12-05 18:16 UTC, not on HW)
 `APP_DDR_STRESS=1`: `main.c` calls `stress_run()` (`src/stress.c`) right after boot and never returns.
 It fills the framebuffer with grey 0x40, starts VDMA, then loops forever over 20 phases of 4 s
 each (+ 2 s idle recovery window each = 120 s per cycle) and logs one line per phase (`ops/s`, `MB/s`, `lost`,

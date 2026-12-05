@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 20:30 UTC
+updated: 2026-12-05 21:10 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -19,8 +19,8 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
 | VDMA MM2S streams a 1080p frame from DDR without error | 2026-11-27 (time not recorded) | `color_bars`: MM2S SR 0x00011000 |
 | **1080p60 VGA output**: VDMA → vid_out locked, hsync/vsync, 1920x1080 frames, 0 starve; colour bars correct (24 bpp, memory B,G,R) | 2026-11-29 18:55 UTC | `color_bars` debug log; user confirmed. See [Video pipeline](rtl/video_pipeline.md) |
 | Cleanup + MDM-debug-memory hardware (VDMA burst 8 / 64-bit / LB 512 on 148.5 MHz, bitstream 04:59 UTC): `color_bars` locks and shows bars | 2026-11-30 05:08 UTC | user-confirmed |
-| Capture datapath: ad9215_capture test sine (pattern 10) → decim /40 → trigger → record → axi_dma_adc S2MM → DDR → CPU parse/checks/measure: ~100-112 wfm/s, 2.000 Vpp, 10000.0 Hz, 0 seq/len/chk/dma/timeout errors | 2026-11-30 05:05 UTC | `oscope_self_test` UART report lines (user run) |
-| `oscope_self_test_no_draw` (capture -> DMA -> DDR -> stats, zero CPU framebuffer writes): 910 wfm/s, vpp 2.000 V, f 10000.0 Hz, 0 errors, vid_out locked, `vlock lost=0`, st=0x000C0186. Capture/DMA traffic coexists with 1080p scanout; **CPU framebuffer drawing is the cause** of the lost lock | 2026-12-05 (time not recorded) | user run log |
+| Capture datapath: ad9215_capture test sine (pattern 10) → decim /40 → trigger → record → axi_dma_adc S2MM → DDR → CPU parse/checks/measure: ~100-112 wfm/s, 2.000 Vpp, 10000.0 Hz, 0 seq/len/chk/dma/timeout errors | 2026-11-30 05:05 UTC | `oscope_main_app` UART report lines (user run) |
+| `oscope_main_app_no_draw` (capture -> DMA -> DDR -> stats, zero CPU framebuffer writes): 910 wfm/s, vpp 2.000 V, f 10000.0 Hz, 0 errors, vid_out locked, `vlock lost=0`, st=0x000C0186. Capture/DMA traffic coexists with 1080p scanout; **CPU framebuffer drawing is the cause** of the lost lock | 2026-12-05 (time not recorded) | user run log |
 
 ## Built, simulated or synthesized, not yet on hardware
 - `ad9215_capture` with the waveform generator (patterns 8 square+duty, 9 triangle, 10 table
@@ -44,14 +44,14 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
   Open: does running-hart DDR access via the MDM (C_DBG_MEM_ACCESS=1, HW rebuild in progress) work in
   xsdb, on which target, and the JTAG write rate. See [Vitis flow](sw/vitis_flow.md) *JTAG image loader*.
 
-- `oscope_self_test` + `oscope_self_test_draw_only` (build variant, `APP_DRAW_ONLY=1`): built
+- `oscope_main_app` + `oscope_main_app_draw_only` (build variant, `APP_DRAW_ONLY=1`): built
   against the 05:18 UTC XSA (VDMA burst 256 / 128-bit), 0 warnings, host test passes. Capture side
   verified on HW (table above); **screen output fails** (open issue below). See
-  [oscope_self_test](sw/oscope_self_test.md), variants in [Vitis flow](sw/vitis_flow.md).
+  [oscope_main_app](sw/oscope_main_app.md), variants in [Vitis flow](sw/vitis_flow.md).
 
 ## Open issues
 - **Self-test video: vid_out loses lock under CPU drawing and never re-locks** (as of 2026-11-30 05:31 UTC).
-  - Both `oscope_self_test` and `oscope_self_test_draw_only` (no capture/DMA, synthetic records;
+  - Both `oscope_main_app` and `oscope_main_app_draw_only` (no capture/DMA, synthetic records;
     run ending 2026-11-30 05:29 UTC): `[after VDMA start]` locked + OK; by the first periodic check (~2 s, after
     drawing starts) `locked=0`, hsync=0 vsync=0 (monitor: no signal), and it **stays unlocked**.
   - The vid_out FIFO is **full** (914..1027) and the 20 ms samples show `underflow=0` (one sample
@@ -59,14 +59,14 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
     starvation but not this.
   - **Computed background + packed stores built (as of 2026-12-05 18:00 UTC), pending HW:** erase no longer
     reads `bg` (computed from flag tables), 2 stores per trace pixel, wide stores for panel text.
-    Run `make run APP=oscope_self_test_draw_only`, then `make run APP=oscope_self_test`.
-    `oscope_self_test_draw_slow` not yet run.
+    Run `make run APP=oscope_main_app_draw_only`, then `make run APP=oscope_main_app`.
+    `oscope_main_app_draw_slow` not yet run.
   - **HW report (user, 2026-12-05, logs not captured):** all three drawing apps (draw_only, full, draw_slow)
     still lose lock with the computed-background / packed-store change.
   - **Finding (2026-12-05 18:09 UTC):** the MIG address map is BANK_ROW_COLUMN (bank = (addr - 0x8000_0000) >> 25, 32 MB per
     bank, 2 KB rows), so all CPU data (code, stack, globals) and the framebuffer (0x8100_0000) and bg copy
     are in bank 0, the VDMA's bank: column-order trace stores open a new row almost every access.
-    **Disproven on HW (2026-12-05 18:13 UTC, `oscope_self_test_ddr_stress`, user log):** all 12 phases lost=0,
+    **Disproven on HW (2026-12-05 18:13 UTC, `oscope_main_app_ddr_stress`, user log):** all 12 phases lost=0,
     sticky st stayed 0x000C0186 (never left LOCK, lag 12): 4.85 M aligned 32-bit stores/s (seq and 5760 B
     column order) in bank 3, bank 0 spare and inside the scanned framebuffer, and ~1 M column read misses/s,
     do NOT disturb the video. That is more ops/s than old draw-only (~4.5 M). So neither bank conflicts nor
@@ -74,10 +74,10 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
     drawing) and the real drawing code path. Also: the "all three failed" report had no logs, so the
     failure mode itself (lock loss vs. something else) is unconfirmed.
   - **Fix applied, pending HW (2026-12-05 20:30 UTC, branch oscope-data-test):** LMB 64 KB (bitstream 20:03 UTC,
-    `system_bd.tcl` exported); full `oscope_self_test` now builds with hot data in `.lmb_bss` (12.5 KB) and the
+    `system_bd.tcl` exported); full `oscope_main_app` now builds with hot data in `.lmb_bss` (12.5 KB) and the
     16 KB stack in LMB (`vitis_common.py` `lmb_bss`/`stack_in_lmb`, all self-test builds), and cycles the test source
     sine -> square 50 % -> triangle every 2 s (live TEST_CTRL write, panel shows the source). Run
-    `make run APP=oscope_self_test`.
+    `make run APP=oscope_main_app`.
   - **ROOT CAUSE LOCATED (2026-12-05 19:44 UTC, HW, logs/slow_{probe,nofb,lmb}.log):** `draw_slow_probe` and
     `draw_slow_nofb` (NO framebuffer writes) both lose lock once per record **inside `rasterize()`** (between raster[0]
     and column[0], ~4 ms after record start); `draw_slow_lmb` (span/flag tables + synth words in LMB BRAM, stack still
@@ -107,31 +107,31 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
     does **not** rule out starvation (LALN_EOL_LEADING in the sticky status would show it).
 - `report_cdc` not reviewed for the adc_clk crossings in the full design (as of 2026-11-29 17:34 UTC).
 - ADC/AFE I/O timing unconstrained (ok at 50 MSPS by margin).
-- `K_50OHM_ON` polarity vs schematic unverified.
+- `K_50OHM_ON = 1` now matches the schematic logic (non-inverting NPN + normally-open reed K3, derived 2026-12-05 20:35 UTC); relay contact polarity (K0/K1/K3/K4) and the ADC SENSE strap (R3/R4 omitted: VREF 1 V or 0.5 V?) still need a hardware check, see [front end](pcb/analog_front_end.md).
 
 ## Next steps
 1. Self-test video (as of 2026-12-05 17:52 UTC), app-side, no HW rebuild:
    -2. **Next (2026-12-05 19:38 UTC, built, 0 app warnings, not on HW):** localise the per-record lock loss. Run in order
-      (each `make run APP=<v>`, UART to a log): `oscope_self_test_draw_slow_probe` (per-column lock poll: WARN says
-      between which stage/column the lock dropped), `oscope_self_test_draw_slow_nofb` (all per-record work, no trace
-      stores), `oscope_self_test_draw_slow_lmb` (hot data in the LMB BRAM instead of DDR). Reading: **nofb loses lock**
+      (each `make run APP=<v>`, UART to a log): `oscope_main_app_draw_slow_probe` (per-column lock poll: WARN says
+      between which stage/column the lock dropped), `oscope_main_app_draw_slow_nofb` (all per-record work, no trace
+      stores), `oscope_main_app_draw_slow_lmb` (hot data in the LMB BRAM instead of DDR). Reading: **nofb loses lock**
       -> the CPU's data traffic itself (not the fb writes) starves the VDMA; **lmb holds lock while probe loses** ->
       confirmed, fix = hot data/stack in LMB (enlarge the LMB) or a write-back D-cache with the fb uncached; **lmb still
       loses** -> hypothesis wrong (stack/code/fb stores remain in DDR), next step an ILA. See
-      [oscope_self_test](sw/oscope_self_test.md) *Lock-loss localisation variants*.
+      [oscope_main_app](sw/oscope_main_app.md) *Lock-loss localisation variants*.
    -1. **Next (2026-12-05 18:16 UTC):** run the extended stress test (8 new narrow-store phases first, then the
-      32-bit ones; 20 phases, one cycle = 120 s): `make run APP=oscope_self_test_ddr_stress`, capture UART with
+      32-bit ones; 20 phases, one cycle = 120 s): `make run APP=oscope_main_app_ddr_stress`, capture UART with
       `screen -L -Logfile ~/ddr_stress.log /dev/ttyUSB1 115200`. Reading it: lock lost in W8/W16/PX phases but not
       in the 32-bit ones -> narrow-write handling in the SmartConnect/MIG path (fix options: draw with aligned
       32-bit read-modify-write, or 4-pixel/3-word packed stores; or enable narrow support / check the
       SmartConnect config). Nothing lost -> narrow stores are fine and the cause is in the drawing code path
-      itself -> next phase would replay `scope_ui_trace_update`. See [oscope_self_test](sw/oscope_self_test.md)
+      itself -> next phase would replay `scope_ui_trace_update`. See [oscope_main_app](sw/oscope_main_app.md)
       *DDR stress variant*.
    0. **Built, not run on HW (as of 2026-12-05 17:52 UTC):** sticky CH1 decode + new-bits in `video_print_status`,
       lock watchdog `video_lock_poll` (`vlock lost/regained` in the report), and variants
-      `oscope_self_test_no_draw` (capture -> DDR -> stats, static screen, zero CPU fb writes) and
-      `oscope_self_test_draw_slow` (draw-only at 2 records/s: ~32 ms drawing, ~470 ms idle). Run, in order:
-      `make run APP=oscope_self_test_no_draw`, then `make run APP=oscope_self_test_draw_slow`.
+      `oscope_main_app_no_draw` (capture -> DDR -> stats, static screen, zero CPU fb writes) and
+      `oscope_main_app_draw_slow` (draw-only at 2 records/s: ~32 ms drawing, ~470 ms idle). Run, in order:
+      `make run APP=oscope_main_app_no_draw`, then `make run APP=oscope_main_app_draw_slow`.
       - no_draw stays locked -> DMA/capture traffic is fine, CPU drawing is the cause. no_draw loses
         lock -> DDR traffic itself (capture/DMA + VDMA) starves vid_out.
       - draw_slow re-locks during the pauses (`re-locked after N ms`) -> recovery works, the problem
@@ -145,11 +145,11 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
       "stuck after one glitch" theory + safety net; if not, add a SW-controllable vid_out reset
       (GPIO output, HW change).
    c. Reduce the cause: **built (as of 2026-12-05 18:00 UTC), pending HW**: computed plot background (no `bg`
-      reads) + 2 stores per trace pixel + wide stores for text. Run `oscope_self_test_draw_only`,
-      then `oscope_self_test`.
+      reads) + 2 stores per trace pixel + wide stores for text. Run `oscope_main_app_draw_only`,
+      then `oscope_main_app`.
    Later options: write-back D-cache + flushes; double buffering (tearing only); hardware trace
    layer in the video stream (removes per-record CPU pixel writes entirely).
-2. Then: ADC input (pattern 0) + AFE ranges + calibration replacing `CAL_VOLTS_PER_CODE`.
+2. **ADC input, built 2026-12-05 20:35 UTC, pending HW** (`make run APP=oscope_main_app MODE=real`; default `MODE=self_test` = test source; one ELF, mode patched over JTAG, renamed from `oscope_self_test` 2026-12-05 21:10 UTC, built 0 app warnings, host test both modes, `run_app.tcl` checked with a mocked xsdb, **MODE write not yet run on HW**; `APP_AFE_RANGE` 0 = +-20 V, 1 Mohm, DC, no clamp; [app page](sw/oscope_main_app.md)). First HW steps: (1) run with **nothing connected** (BNC open): expect a flat line near 0 V; log the mean / min / max code (offset, noise; the ADA4899 buffer must be enabled, check ADC_READY message); (2) a known signal (DC from a supply or a function generator) on range 0, then step `APP_AFE_RANGE` 1..5 and compare codes with the derived table; (3) check the VREF pin (1.0 V) and relay clicks. Then replace the derived V/code in `calib.h` with measured values.
 3. DAC AWG (not started): add the LTC2630 datasheet to `docs/`, confirm the [unverified numbers](pcb/dac_ltc2630.md), then build `dac_awg` DDS mode.
 4. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
 

@@ -1,7 +1,7 @@
 ---
 title: Vitis flow (oscope_main)
 area: sw
-updated: 2026-12-05 19:38 UTC
+updated: 2026-12-05 21:10 UTC
 sources: [software/oscope_main/Makefile, software/oscope_main/scripts/, software/oscope_main/apps/, tools/img_to_header.py]
 ---
 # Vitis flow (`software/oscope_main`)
@@ -14,6 +14,7 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 | `make` | platform (if the XSA is newer) + every `apps/<app>/src` ELF |
 | `make <app>` | rebuild one app (`scripts/build_app_only.py <app>`) |
 | `make run APP=<app>` | `xsdb scripts/run_app.tcl`: program FPGA (bit from platform export) + download ELF; `HW_SERVER=<host>` for remote JTAG |
+| `make run APP=oscope_main_app [MODE=self_test\|real]` | default `self_test` (test source); `real` = ADC input. `run_app.tcl <app> mode=<m>` writes the magic word into the ELF's `g_run_mode` (address via the toolchain `nm`) after `dow`, before `con`; the draw-only / stress variants accept and ignore it. `MODE` is per app: `color_bar_image` keeps `auto\|running\|halt` (default auto); the Makefile rejects invalid values (as of 2026-12-05 21:10 UTC) |
 | `make run APP=color_bar_image [IMAGE=<path>] [SIZE=720x720] [MODE=auto\|running\|halt]` | run `color_bars`, then scan an image into the live framebuffer over JTAG, line by line (see *JTAG image loader*); log in `logs/run_color_bar_image.log` |
 | `make hw` | `make -C fpga/oscope_main bitstream` (explicit only) |
 
@@ -24,7 +25,7 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
   template (it auto-collects `src/*.c` via `aux_source_directory`: flat `src/`, no subdirectories);
   an app may ship its own `lscript.ld`. Template defaults: `-O0 -g3`, stack 0x400 (1 KB), heap 0x800.
 - Per-app build options (`APP_BUILD_OPTIONS` in `scripts/vitis_common.py`, added 2026-11-30 04:39 UTC,
-  used by `oscope_self_test`): copy generated files (e.g. `ad9215_capture_regs.h`) into the
+  used by `oscope_main_app`): copy generated files (e.g. `ad9215_capture_regs.h`) into the
   component `src/`, set the optimization level in `UserConfig.cmake`, set the default stack size in
   `lscript.ld`. The copied files are not Makefile dependencies (rebuild the app after regenerating).
   Editing `vitis_common.py` makes the next `make` re-create the platform (it is a stamp dependency).
@@ -38,7 +39,7 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 |---|---|---|---|
 | `color_bars` | DDR | 8 SMPTE bars, 1080p, framebuffer 0x8100_0000 (3 B/px, stride 5760), VDMA MM2S circular; DDR mailbox 0x80FF_FF00 for the image loader | `C01B` booted/running, `FA11` VDMA failed |
 | `ddr_test` | LMB only (all sections < 0x4000; 0x3A18 used) | data bus walk 1/0, Barr address bus, byte/halfword lanes, full 256 MB addr-in-addr + inverse | `0DD0` running, `0DD3` pass, `FA11` fail |
-| `oscope_self_test` | DDR (-O2, stack 16 KB) | full datapath: capture test sine 10 kHz -> DMA -> DDR -> scope screen (graticule, red trace, stats panel); see [oscope_self_test](oscope_self_test.md) | `05C0` booted, `05C1` running ok, `05CE` record error, `FA11` VDMA, `FA12` capture/DMA init |
+| `oscope_main_app` | DDR (-O2, stack 16 KB) | full datapath: capture (self_test: test sine 10 kHz, or real: ADC; `MODE=`) -> DMA -> DDR -> scope screen (graticule, red trace, stats panel); see [oscope_main_app](oscope_main_app.md) | `05C0` booted, `05C1` running ok, `05CE` record error, `FA11` VDMA, `FA12` capture/DMA init |
 
 ## JTAG image loader (`make run APP=color_bar_image`, as of 2026-11-30 04:27 UTC)
 Plain `color_bars` + an image written into its live framebuffer from the host. The VDMA re-reads
@@ -87,22 +88,22 @@ asset moved to `software/oscope_main/assets/`.
 list of variants, read by the Makefile (app list + source deps) and `scripts/vitis_common.py`
 (builds from the source app's `src/`, inherits its `APP_BUILD_OPTIONS`, adds the defines to
 `USER_COMPILE_DEFINITIONS`). Run like any app: `make <variant>`, `make run APP=<variant>`.
-- `oscope_self_test_draw_only` = `oscope_self_test` with `APP_DRAW_ONLY=1`: no ad9215_capture /
+- `oscope_main_app_draw_only` = `oscope_main_app` with `APP_DRAW_ONLY=1`: no ad9215_capture /
   DMA; synthetic 10 kHz / 512-code sine records at 100/s, moving 3 samples per record, through the
   same measure + incremental draw path; same video status line. Purpose: isolate whether CPU
   framebuffer traffic alone unlocks vid_out.
-- `oscope_self_test_no_draw` = `APP_NO_DRAW=1`: full capture -> DMA -> DDR -> parse/stats path, static
+- `oscope_main_app_no_draw` = `APP_NO_DRAW=1`: full capture -> DMA -> DDR -> parse/stats path, static
   screen drawn once, no per-record trace and no panel updates (zero CPU framebuffer writes after
   init); VDMA still scans out. Built 2026-12-05 17:52 UTC, not on HW.
-- `oscope_self_test_draw_slow` = `APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U`: draw-only at 2
+- `oscope_main_app_draw_slow` = `APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U`: draw-only at 2
   records/s (drawing ~32 ms, ~470 ms idle). Values pass through `USER_COMPILE_DEFINITIONS` as
   `-DNAME=value` (checked on the compile line). Built 2026-12-05 17:52 UTC, not on HW.
-- `oscope_self_test_ddr_stress` = `APP_DDR_STRESS=1`: grey framebuffer + CPU DDR access phases (bank 0 vs
-  bank 3, seq/col, W/R) to find what breaks vid_out lock; see [oscope_self_test](oscope_self_test.md).
+- `oscope_main_app_ddr_stress` = `APP_DDR_STRESS=1`: grey framebuffer + CPU DDR access phases (bank 0 vs
+  bank 3, seq/col, W/R) to find what breaks vid_out lock; see [oscope_main_app](oscope_main_app.md).
   Built 2026-12-05 18:09 UTC, not on HW.
-- `oscope_self_test_draw_slow_probe` (`APP_LOCK_PROBE=1`), `..._draw_slow_nofb` (`+ APP_NO_FB_WRITES=1`),
+- `oscope_main_app_draw_slow_probe` (`APP_LOCK_PROBE=1`), `..._draw_slow_nofb` (`+ APP_NO_FB_WRITES=1`),
   `..._draw_slow_lmb` (`+ APP_HOT_IN_LMB=1`; all with `APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U`): lock-loss
-  localisation, see [oscope_self_test](oscope_self_test.md). The lmb variant needs a per-variant lscript patch:
+  localisation, see [oscope_main_app](oscope_main_app.md). The lmb variant needs a per-variant lscript patch:
   `apply_build_options` in `scripts/vitis_common.py` inserts an `.lmb_bss (NOLOAD)` output section in `lmb_bram_0`
   (before `.bss`) when the variant's defines contain `APP_HOT_IN_LMB=1`. Built 2026-12-05 19:38 UTC, not on HW.
   Editing `vitis_common.py` makes `make` recreate the whole platform + workspace (~minutes).

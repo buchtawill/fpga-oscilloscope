@@ -1,10 +1,10 @@
 /*
- * host_sim.c - host-side test of the hardware-independent modules of oscope_self_test
+ * host_sim.c - host-side test of the hardware-independent modules of oscope_main_app
  * (record, measure, fmt, gfx, font, scope_ui). Builds a synthetic record exactly like the
  * ad9215_capture readout would (header | samples | trailer), runs it through the same code as
  * the target, checks the results and writes the screen as a PPM.
  *
- *   make -C apps/oscope_self_test/test        (host gcc; writes test/out/screen.ppm)
+ *   make -C apps/oscope_main_app/test        (host gcc; writes test/out/screen.ppm)
  */
 #include <math.h>
 #include <stdio.h>
@@ -16,6 +16,7 @@
 #include "gfx.h"
 #include "measure.h"
 #include "record.h"
+#include "runmode.h"
 #include "scope_ui.h"
 
 #define W 1920
@@ -153,27 +154,81 @@ static void test_plot_bg(const scope_ui_t *ui, const gfx_surface_t *bg)
 		}
 }
 
-int main(void)
+/* calib.h range table: V/code = full scale / 1024, V/div = full scale / 8 divisions,
+ * ratios = relay divider (/20, /5, /1) x buffer gain (x1, x2) x AD8132 (1) x 2 Vpp ADC. */
+static void test_cal_ranges(void)
+{
+	static const float att[3] = { 20.0f, 5.0f, 1.0f };
+	int i;
+
+	CHECK(CAL_NUM_RANGES == 6, "range count %d", CAL_NUM_RANGES);
+	for (i = 0; i < CAL_NUM_RANGES; i++) {
+		const cal_range_t *r = &cal_ranges[i];
+		float fs = 2.0f * att[i / 2] / (float)r->gain_ctl;
+
+		CHECK(fabsf(r->fs_vpp - fs) < 1e-6f, "range %d fs %f != %f", i, r->fs_vpp, fs);
+		CHECK(fabsf(r->volts_per_code * 1024.0f - r->fs_vpp) < 1e-5f, "range %d V/code", i);
+		CHECK(fabsf(r->volts_per_div * 8.0f - r->fs_vpp) < 1e-5f, "range %d V/div", i);
+		CHECK(r->gain_ctl == 1U || r->gain_ctl == 2U, "range %d gain_ctl %u", i, r->gain_ctl);
+		CHECK(r->k1k0 == (i / 2 == 0 ? 0U : i / 2 == 1 ? 1U : 3U), "range %d k1k0 %u", i, r->k1k0);
+		if (i)
+			CHECK(r->fs_vpp < cal_ranges[i - 1].fs_vpp, "range %d not decreasing", i);
+	}
+}
+
+/* g_run_mode: the two magic words are valid, anything else is rejected and means self_test. */
+static void test_run_mode(void)
+{
+	static const uint32_t bad[] = { 0U, 1U, 2U, 0x4D4F4402U, 0xFFFFFFFFU };
+	size_t i;
+
+	g_run_mode = RUN_MODE_SELF_TEST;
+	CHECK(run_mode_valid() && !run_src_adc(), "self_test word");
+	g_run_mode = RUN_MODE_REAL;
+	CHECK(run_mode_valid() && run_src_adc(), "real word");
+	for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+		g_run_mode = bad[i];
+		CHECK(!run_mode_valid() && !run_src_adc(), "bad word 0x%08x must fall back to self_test", bad[i]);
+	}
+	g_run_mode = RUN_MODE_SELF_TEST;
+}
+
+int main(int argc, char **argv)
 {
 	static uint8_t fbmem[STRIDE * H], bgmem[STRIDE * H], snap[STRIDE * H];
 	static uint8_t recbuf[2][REC_BYTES(APP_RECORD_SAMPLES)];
 	static scope_ui_t ui;
 	static scope_stats_t st;
 	const double fs = APP_SAMPLE_RATE_HZ;
-	scope_ui_cfg_t cfg = {
-		.sample_rate_hz = APP_SAMPLE_RATE_HZ, .decim_factor = APP_DECIM_FACTOR,
-		.time_per_div_ns = APP_TIME_PER_DIV_NS, .volts_per_div = APP_VOLTS_PER_DIV,
-		.trig_level_code = APP_TRIG_LEVEL_CODES, .trig_auto = APP_TRIG_AUTO,
-		.src_freq_hz = APP_TEST_FREQ_HZ, .src_p2p_codes = APP_TEST_P2P_CODES,
-		.trace_thickness = 2,
-	};
+	scope_ui_cfg_t cfg;
 	gfx_surface_t fb, bg;
 	rec_t r;
 	uint32_t bytes0, bytes1, px;
 	double f_dds = 858993.0 * APP_F_ADC_HZ / 4294967296.0;
 
+	/* argv[2] = run mode (self_test | real), default self_test: the words run_app.tcl writes */
+	test_run_mode();
+	if (argc > 2 && !strcmp(argv[2], "real"))
+		g_run_mode = RUN_MODE_REAL;
+	else if (argc > 2 && strcmp(argv[2], "self_test")) {
+		printf("ERROR [host_sim::main] unknown mode '%s'\n", argv[2]);
+		return 2;
+	}
+	cfg = (scope_ui_cfg_t){
+		.sample_rate_hz = APP_SAMPLE_RATE_HZ, .decim_factor = APP_DECIM_FACTOR,
+		.time_per_div_ns = APP_TIME_PER_DIV_NS, .volts_per_div = CAL_VOLTS_PER_DIV,
+		.trig_level_code = APP_TRIG_LEVEL_CODES, .trig_auto = APP_TRIG_AUTO,
+		.src_freq_hz = APP_TEST_FREQ_HZ, .src_p2p_codes = APP_TEST_P2P_CODES,
+		.src_adc = run_src_adc(), .afe_range = APP_AFE_RANGE,
+		.afe_label = cal_ranges[APP_AFE_RANGE].label,
+		.afe_50ohm = APP_AFE_50OHM, .afe_ac = APP_AFE_AC_COUPLED,
+		.trace_thickness = 2,
+	};
+	printf("INFO [host_sim::main] mode %s, %.6f V/code, %.3f V/div\n",
+	       run_src_adc() ? "real" : "self_test", CAL_VOLTS_PER_CODE, CAL_VOLTS_PER_DIV);
 	test_fmt();
 	test_gfx_stores();
+	test_cal_ranges();
 
 	bytes0 = make_record(recbuf[0], 7, f_dds, APP_TEST_P2P_CODES, fs, APP_PRE_LEN, APP_POST_LEN, 0.3);
 	bytes1 = make_record(recbuf[1], 8, f_dds, APP_TEST_P2P_CODES, fs, APP_PRE_LEN, APP_POST_LEN, 0.9);
@@ -193,7 +248,9 @@ int main(void)
 	printf("INFO [host_sim::main] vpp %.4f V, f %.3f Hz (dds %.3f), crossings %u, min/max %d/%d, mean %.3f\n",
 	       st.meas.vpp_v, st.meas.freq_hz, f_dds, st.meas.n_rising, st.meas.min_code,
 	       st.meas.max_code, st.meas.mean_code);
-	CHECK(fabsf(st.meas.vpp_v - 2.0f) < 0.01f, "vpp %f", st.meas.vpp_v);
+	/* 512-code sine: 2 Vpp with the test-source calibration, 512 x V/code with the ADC range table */
+	CHECK(fabsf(st.meas.vpp_v - (float)APP_TEST_P2P_CODES * CAL_VOLTS_PER_CODE) <
+	      0.005f * (float)APP_TEST_P2P_CODES * CAL_VOLTS_PER_CODE, "vpp %f", st.meas.vpp_v);
 	CHECK(st.meas.freq_valid && fabs(st.meas.freq_hz - f_dds) < 2.0, "freq %f", st.meas.freq_hz);
 	CHECK(st.meas.n_rising == 9 || st.meas.n_rising == 10, "rising crossings %u", st.meas.n_rising);
 
@@ -233,7 +290,7 @@ int main(void)
 	memcpy(snap, fbmem, sizeof(snap));
 	scope_ui_panel_update(&ui, &st);
 	CHECK(!memcmp(fbmem, snap, sizeof(snap)), "panel redraw not idempotent");
-	write_ppm("out/screen.ppm", fbmem);
+	write_ppm(argc > 1 ? argv[1] : "out/screen.ppm", fbmem);
 
 	if (failures)
 		printf("ERROR [host_sim::main] %d check(s) failed\n", failures);

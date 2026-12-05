@@ -42,7 +42,7 @@ REPO_ROOT = os.path.abspath(os.path.join(ROOT_DIR, "../.."))
 #   opt_level:   USER_COMPILE_OPTIMIZATION_LEVEL in UserConfig.cmake (template default -O0)
 #   stack_size:  default _STACK_SIZE in the component's lscript.ld (template default 0x400)
 APP_BUILD_OPTIONS = {
-    "oscope_self_test": {
+    "oscope_main_app": {
         "extra_files": [
             ("fpga/shared_ip/ad9215_capture/rdl/out/ad9215_capture_regs.h",
              "make -C fpga/shared_ip/ad9215_capture regs"),

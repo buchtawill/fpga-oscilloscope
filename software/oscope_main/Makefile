@@ -2,9 +2,14 @@
 #   make                 platform (if the XSA changed) + all app ELFs
 #   make <app>           rebuild one app (e.g. make ddr_test)
 #   make run APP=<app>   program the FPGA + run <app> over JTAG (HW_SERVER=<host> for remote JTAG)
+#   make run APP=oscope_main_app [MODE=self_test|real]   (default self_test; also the variants)
+#                        self_test = ad9215_capture test source, real = ADC input (BNC): the ELF has
+#                        both, run_app.tcl patches g_run_mode over JTAG before the CPU starts.
+#                        The draw-only / stress variants have no capture: MODE is logged, ignored
 #   make run APP=color_bar_image [IMAGE=<path>] [SIZE=720x720] [MODE=auto|running|halt]
 #                        run color_bars, then scan IMAGE (fit within SIZE, centred) into the live
 #                        framebuffer over JTAG line by line (scripts/color_bar_image.py)
+#                        (MODE here: default auto)
 #   make hw              rebuild the hardware (Vivado bitstream + XSA) first
 #   make clean           delete workspace/
 #
@@ -55,12 +60,25 @@ run_app_name = $(or $(RUN_ELF_$(APP)),$(APP))
 PYTHON := $(abspath ../../.venv/bin/python)
 IMAGE  ?= assets/mini_tc_quad_720.jpg
 SIZE   ?= 720x720
-MODE   ?= auto
+MODE   ?=
+# MODE meaning/default/values depend on APP (see the usage at the top).
+ifeq ($(APP),color_bar_image)
+RUN_MODE_DEFAULT := auto
+RUN_MODE_VALUES  := auto running halt
+else ifneq ($(filter oscope_main_app%,$(APP)),)
+RUN_MODE_DEFAULT := self_test
+RUN_MODE_VALUES  := self_test real
+endif
+RUN_MODE := $(or $(MODE),$(RUN_MODE_DEFAULT))
 
 run: $(if $(APP),$(call elf,$(run_app_name)),) | $(LOG_DIR)
-	@test -n "$(APP)" || { echo "ERROR [Makefile::run] usage: make run APP=<$(subst $() ,|,$(APPS) $(RUN_MODES))> (color_bar_image: [IMAGE=<path>] [SIZE=WxH] [MODE=auto|running|halt])"; exit 1; }
+	@test -n "$(APP)" || { echo "ERROR [Makefile::run] usage: make run APP=<$(subst $() ,|,$(APPS) $(RUN_MODES))> (color_bar_image: [IMAGE=<path>] [SIZE=WxH] [MODE=auto|running|halt]; oscope_main_app*: [MODE=self_test|real])"; exit 1; }
+	@test -z "$(RUN_MODE_VALUES)" -o -z "$(MODE)" -o -n "$(filter $(MODE),$(RUN_MODE_VALUES))" || { echo "ERROR [Makefile::run] MODE=$(MODE) invalid for APP=$(APP): use one of: $(RUN_MODE_VALUES)"; exit 1; }
+	@test -n "$(RUN_MODE_VALUES)" -o -z "$(MODE)" || echo "WARN [Makefile::run] MODE is not used by APP=$(APP): ignored"
 ifeq ($(APP),color_bar_image)
-	$(PYTHON) scripts/color_bar_image.py --image "$(IMAGE)" --size $(SIZE) --mode $(MODE) 2>&1 | tee $(LOG_DIR)/run_color_bar_image.log; exit $${PIPESTATUS[0]}
+	$(PYTHON) scripts/color_bar_image.py --image "$(IMAGE)" --size $(SIZE) --mode $(RUN_MODE) 2>&1 | tee $(LOG_DIR)/run_color_bar_image.log; exit $${PIPESTATUS[0]}
+else ifneq ($(filter oscope_main_app%,$(APP)),)
+	$(XSDB) scripts/run_app.tcl $(APP) mode=$(RUN_MODE)
 else
 	$(XSDB) scripts/run_app.tcl $(APP)
 endif

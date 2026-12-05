@@ -1,6 +1,6 @@
 /*
  * stress.h - APP_DDR_STRESS variant: CPU DDR access patterns vs 1080p scan-out, one pattern per
- * phase, to find which one makes vid_out lose lock. See agents/sw/oscope_self_test.md.
+ * phase, to find which one makes vid_out lose lock. See agents/sw/oscope_main_app.md.
  */
 #ifndef STRESS_H
 #define STRESS_H

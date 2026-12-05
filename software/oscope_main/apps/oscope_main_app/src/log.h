@@ -1,5 +1,5 @@
 /*
- * log.h - UART log macros: "INFO [oscope_self_test::<function>] msg" (also WARN / ERROR).
+ * log.h - UART log macros: "INFO [oscope_main_app::<function>] msg" (also WARN / ERROR).
  * xil_printf: no floats; format numbers with fmt.h first and print them with %s.
  */
 #ifndef LOG_H
