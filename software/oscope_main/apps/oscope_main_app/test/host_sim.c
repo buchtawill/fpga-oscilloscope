@@ -18,6 +18,7 @@
 #include "record.h"
 #include "runmode.h"
 #include "scope_ui.h"
+#include "zero_stats.h"
 
 #define W 1920
 #define H 1080
@@ -193,6 +194,120 @@ static void test_run_mode(void)
 	g_run_mode = RUN_MODE_SELF_TEST;
 }
 
+/* zero_stats on synthetic words: known mean / rms / min / max, chunking, merge, formatting. */
+static void test_zero_stats(void)
+{
+	static uint16_t w[20000];
+	zero_acc_t a, b, t;
+	zero_res_t r;
+	char buf[200];
+	fmt_t f;
+	uint32_t i;
+	double sum = 0.0, sq = 0.0, mean, rms;
+
+	/* codes 3 + (-4..+4 repeating); 20000 samples > the 8192 chunk; word = code << 6 | OR bit */
+	for (i = 0; i < 20000; i++) {
+		int c = 3 + (int)(i % 9U) - 4;
+		w[i] = (uint16_t)(((int16_t)c * 64) | (int)(i & 1U));
+		sum += c;
+		sq += (double)c * c;
+	}
+	mean = sum / 20000.0;
+	rms = sqrt(sq / 20000.0 - mean * mean);
+	zero_acc_reset(&a, 0);
+	zero_acc_add(&a, w, 20000, NULL);
+	zero_acc_result(&a, 2.0f / 1024.0f, &r);
+	CHECK(r.n == 20000 && r.min_code == -1 && r.max_code == 7, "n %llu min/max %f/%f",
+	      (unsigned long long)r.n, r.min_code, r.max_code);
+	CHECK(fabs(r.mean_code - mean) < 1e-4, "mean %f vs %f", r.mean_code, mean);
+	CHECK(fabs(r.rms_code - rms) < 1e-3, "rms %f vs %f", r.rms_code, rms);
+	CHECK(fabs(r.mean_mv - mean * 2000.0 / 1024.0) < 1e-3, "mean mV %f", r.mean_mv);
+
+	/* worst case: all codes -512 (sumsq 2^18 per sample), 20000 samples */
+	for (i = 0; i < 20000; i++)
+		w[i] = (uint16_t)((int16_t)-512 * 64);
+	zero_acc_reset(&b, 0);
+	zero_acc_add(&b, w, 20000, NULL);
+	zero_acc_result(&b, 1.0f, &r);
+	CHECK(r.mean_code == -512.0f && r.rms_code == 0.0f && r.min_code == -512 && r.max_code == -512,
+	      "constant -512: mean %f rms %f", r.mean_code, r.rms_code);
+	/* merge: totals add, min / max combine; an empty accumulator is neutral */
+	t = a;
+	zero_acc_merge(&t, &b);
+	CHECK(t.n == 40000 && t.min_code == -512 && t.max_code == 7 && t.sum == a.sum + b.sum, "merge");
+	zero_acc_reset(&b, 0);
+	zero_acc_merge(&t, &b);
+	CHECK(t.n == 40000 && t.min_code == -512, "merge of an empty accumulator");
+	zero_acc_result(&b, 1.0f, &r);
+	CHECK(r.n == 0 && r.mean_code == 0.0f, "empty result");
+
+	/* formatting: explicit sign, mV per code of range 4 (2/1024 V) */
+	for (i = 0; i < 1000; i++)
+		w[i] = (uint16_t)((int16_t)(i % 2 ? 7 : 1) * 64);   /* mean 4, min/max 1/7, rms 3 */
+	zero_acc_reset(&a, 0);
+	{
+		static uint32_t hist[ZERO_HIST_BINS];
+		zero_acc_add(&a, w, 1000, hist);
+		CHECK(hist[1 + 512] == 500 && hist[7 + 512] == 500, "hist");
+		zero_acc_result(&a, cal_ranges[4].volts_per_code, &r);
+		fmt_init(&f, buf, sizeof(buf));
+		zero_fmt_result(&f, &r, 0);
+		CHECK(!strcmp(buf, "mean=+4.000 codes (+7.81 mV) rms=3.00 min/max=1/7 n=1000"), "line '%s'", buf);
+		fmt_init(&f, buf, sizeof(buf));
+		zero_fmt_result(&f, &r, 1);
+		/* rms 3 codes = 5.86 mV, pp 6 codes = 11.72 mV, enob = 10 - log2(3 / 0.28868) = 6.64 */
+		CHECK(!strcmp(buf, "mean=+4.000 codes (+7.81 mV) rms=3.00 codes (5.86 mV) pp=6 codes (11.72 mV) enob=6.6 nf=-41.6 dBFS min/max=1/7 n=1000"),
+		      "full line '%s'", buf);
+		fmt_init(&f, buf, sizeof(buf));
+		zero_fmt_hist(&f, hist, &a);
+		CHECK(!strcmp(buf, "hist 1:500 2:0 3:0 4:0 5:0 6:0 7:500 8:0 other=0"), "hist line '%s'", buf);
+	}
+	/* ENOB: ideal quantisation noise gives 10, clamp above, rms 1 LSB = 8.2 */
+	r.rms_code = 0.0f;
+	zero_acc_reset(&a, 0);
+	for (i = 0; i < 100; i++)
+		w[i] = (uint16_t)((int16_t)5 * 64);
+	zero_acc_add(&a, w, 100, NULL);
+	zero_acc_result(&a, 1.0f, &r);
+	CHECK(r.enob == 10.0f && r.pp_code == 0.0f, "enob of a constant %f", r.enob);
+
+	/* averaged words (frac_bits 5, oscope_adc_zero_avg): value = (int16)word >> 1 in 1/32 codes;
+	 * alternating +100 / -50 units (+3.125 / -1.5625 codes) with OR bit noise: mean 25 units = 0.78125
+	 * codes, rms 75/32 = 2.34375, pp 4.6875; sub-LSB mean survives, and a 20000-sample full-scale
+	 * constant (-16384 units, v^2 = 2^28) must not overflow the sum of squares */
+	for (i = 0; i < 20000; i++)
+		w[i] = (uint16_t)((((int16_t)(i % 2 ? -50 : 100)) * 2) | (int)((i >> 1) & 1U));
+	zero_acc_reset(&a, 5);
+	{
+		static uint32_t hist[ZERO_HIST_BINS];
+		zero_acc_add(&a, w, 20000, hist);
+		CHECK(hist[3 + 512] == 10000 && hist[-2 + 512] == 10000, "avg hist floor bins");
+	}
+	zero_acc_result(&a, 2.0f / 1024.0f, &r);
+	CHECK(a.sum == 25 * 20000 && fabs(r.mean_code - 0.78125) < 1e-6, "avg mean %f", r.mean_code);
+	CHECK(fabs(r.rms_code - 2.34375) < 1e-4 && fabs(r.pp_code - 4.6875) < 1e-6 &&
+	      r.min_code == -1.5625f && r.max_code == 3.125f, "avg rms %f pp %f", r.rms_code, r.pp_code);
+	CHECK(fabs(r.mean_mv - 0.78125 * 2000.0 / 1024.0) < 1e-4, "avg mean mV %f", r.mean_mv);
+	fmt_init(&f, buf, sizeof(buf));
+	zero_fmt_result(&f, &r, 1);
+	CHECK(!strcmp(buf, "mean=+0.781 codes (+1.53 mV) rms=2.34 codes (4.58 mV) pp=4.688 codes (9.16 mV) nf=-43.8 dBFS min/max=-1.563/+3.125 n=20000") ||
+	      !strcmp(buf, "mean=+0.781 codes (+1.53 mV) rms=2.34 codes (4.58 mV) pp=4.688 codes (9.16 mV) nf=-43.8 dBFS min/max=-1.562/+3.125 n=20000"),
+	      "avg line '%s'", buf);
+	for (i = 0; i < 20000; i++)
+		w[i] = (uint16_t)((int16_t)-16384 * 2);
+	zero_acc_reset(&b, 5);
+	zero_acc_add(&b, w, 20000, NULL);
+	zero_acc_result(&b, 1.0f, &r);
+	CHECK(r.mean_code == -512.0f && r.rms_code == 0.0f && b.sumsq == 20000ULL << 28, "avg full scale");
+	r.mean_code = -0.0001f;
+	fmt_init(&f, buf, sizeof(buf));
+	zero_fmt_signed(&f, r.mean_code, 3);
+	CHECK(!strcmp(buf, "+0.000"), "signed near zero '%s'", buf);
+	fmt_init(&f, buf, sizeof(buf));
+	zero_fmt_signed(&f, -1.5f, 2);
+	CHECK(!strcmp(buf, "-1.50"), "signed negative '%s'", buf);
+}
+
 int main(int argc, char **argv)
 {
 	static uint8_t fbmem[STRIDE * H], bgmem[STRIDE * H], snap[STRIDE * H];
@@ -232,6 +347,7 @@ int main(int argc, char **argv)
 	test_fmt();
 	test_gfx_stores();
 	test_cal_ranges();
+	test_zero_stats();
 
 	bytes0 = make_record(recbuf[0], 7, f_dds, APP_TEST_P2P_CODES, fs, APP_PRE_LEN, APP_POST_LEN, 0.3);
 	bytes1 = make_record(recbuf[1], 8, f_dds, APP_TEST_P2P_CODES, fs, APP_PRE_LEN, APP_POST_LEN, 0.9);
@@ -296,6 +412,21 @@ int main(int argc, char **argv)
 	scope_ui_panel_update(&ui, &st);
 	CHECK(!memcmp(fbmem, snap, sizeof(snap)), "panel redraw not idempotent");
 	write_ppm(argc > 1 ? argv[1] : "out/screen.ppm", fbmem);
+	/* zero-level panel section (oscope_adc_zero): 8 rows must fit; write a second image */
+	{
+		static const char *const zr[SCOPE_ZERO_ROWS] = {
+			"Win mean +4.123c +8.05mV", "Win rms  0.81c 1.58mV", "Win pp   5c 9.77mV",
+			"Win min/max 2 / 7", "Win ENOB 8.4 bits", "Win n 1234567 5 s",
+			"Tot mean +4.100c +8.01mV", "Tot rms 0.80 n 123456789012" };
+		int i;
+		for (i = 0; i < SCOPE_ZERO_ROWS; i++) {
+			st.zero_row[i] = zr[i];
+			CHECK(strlen(zr[i]) <= SCOPE_PANEL_COLS, "zero row %d too long", i);
+		}
+		scope_ui_panel_update(&ui, &st);
+		write_ppm("out/screen_zero.ppm", fbmem);
+		st.zero_row[0] = NULL;
+	}
 
 	if (failures)
 		printf("ERROR [host_sim::main] %d check(s) failed\n", failures);

@@ -2,10 +2,14 @@
 #   make                 platform (if the XSA changed) + all app ELFs
 #   make <app>           rebuild one app (e.g. make ddr_test)
 #   make run APP=<app>   program the FPGA + run <app> over JTAG (HW_SERVER=<host> for remote JTAG)
-#   make run APP=oscope_main_app [MODE=self_test|real]   (default self_test; also the variants)
+#   make run APP=oscope_main_app [MODE=self_test|real]   (default real; also the variants)
 #                        self_test = ad9215_capture test source, real = ADC input (BNC): the ELF has
 #                        both, run_app.tcl patches g_run_mode over JTAG before the CPU starts.
 #                        The draw-only / stress variants have no capture: MODE is logged, ignored
+#   make run APP=oscope_adc_zero_avg | oscope_adc_noise   variants of oscope_main_app (variants.txt): forced real mode, range 4,
+#                        no DAC: it does not match oscope_main_app% below, so no MODE write is made
+#                        (MODE=... is warned about and ignored)
+#   make run APP=awg_zero_output     AOUT DC level + UART trim keys (+ - > < 0 z Z h l s ?), no video
 #   make run APP=color_bar_image [IMAGE=<path>] [SIZE=720x720] [MODE=auto|running|halt]
 #                        run color_bars, then scan IMAGE (fit within SIZE, centred) into the live
 #                        framebuffer over JTAG line by line (scripts/color_bar_image.py)
@@ -66,7 +70,7 @@ ifeq ($(APP),color_bar_image)
 RUN_MODE_DEFAULT := auto
 RUN_MODE_VALUES  := auto running halt
 else ifneq ($(filter oscope_main_app%,$(APP)),)
-RUN_MODE_DEFAULT := self_test
+RUN_MODE_DEFAULT := real
 RUN_MODE_VALUES  := self_test real
 endif
 RUN_MODE := $(or $(MODE),$(RUN_MODE_DEFAULT))

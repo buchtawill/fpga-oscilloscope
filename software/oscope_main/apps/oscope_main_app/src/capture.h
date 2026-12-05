@@ -26,7 +26,9 @@ typedef struct {
 	uint32_t p2p_codes;
 	int32_t  offset_codes;
 	/* acquisition */
-	uint32_t decim_factor;      /* sample mode */
+	uint32_t decim_mode;        /* DECIM.DECIM_MODE: 0 sample, 1 average */
+	uint32_t avg_log2;          /* DECIM.AVG_COUNT_LOG2 (average mode) */
+	uint32_t decim_factor;      /* sample mode (ignored by HW in average mode) */
 	uint32_t pre_len, post_len;
 	int32_t  trig_level_codes;
 	uint32_t trig_hyst_codes;

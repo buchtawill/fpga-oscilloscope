@@ -84,6 +84,9 @@ typedef struct {
 	int      trace_thickness;    /* 1 or 2 */
 } scope_ui_cfg_t;
 
+/* Zero-level section (oscope_adc_zero_avg / oscope_adc_noise): rows of text replacing MEASUREMENTS; row[0] NULL = off. */
+#define SCOPE_ZERO_ROWS 8
+
 /* Numbers for the stats panel; filled by main per update. */
 typedef struct {
 	float     wfm_per_s;
@@ -98,6 +101,8 @@ typedef struct {
 	uint32_t  uptime_s;
 	const char *src_name;                   /* test source shown on the panel (NULL: "sine") */
 	const char *dac_str;                    /* "DAC" settings line (NULL: no line) */
+	const char *zero_title;                 /* header of that section (NULL: "ZERO LEVEL") */
+	const char *zero_row[SCOPE_ZERO_ROWS];  /* zero-level section instead of MEASUREMENTS (NULL: off) */
 } scope_stats_t;
 
 typedef struct {

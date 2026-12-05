@@ -21,7 +21,6 @@
 #define BM(reg, f)       AD9215_CAPTURE_REGS__##reg##__##f##_bm
 
 #define CODE_TO_Q15(c)   ((int32_t)(c) * 64)   /* 10-bit code sits in word bits [15:6] */
-#define DECIM_MODE_SAMPLE 0U
 #define TRIG_SRC_LEVEL    0U
 #define TRIG_SLOPE_RISE   0U
 #define STOP_POLLS        100000U
@@ -89,8 +88,8 @@ int capture_configure(const capture_cfg_t *c, capture_info_t *info)
 	}
 
 	/* Acquisition (snapshotted at ARM). */
-	Xil_Out32(REG(DECIM), FLD(DECIM, DECIM_MODE, DECIM_MODE_SAMPLE) |
-			      FLD(DECIM, AVG_COUNT_LOG2, 0) |
+	Xil_Out32(REG(DECIM), FLD(DECIM, DECIM_MODE, c->decim_mode) |
+			      FLD(DECIM, AVG_COUNT_LOG2, c->avg_log2) |
 			      FLD(DECIM, DECIM_FACTOR, c->decim_factor));
 	Xil_Out32(REG(TRIG_CFG), FLD(TRIG_CFG, SOURCE, TRIG_SRC_LEVEL) |
 				 FLD(TRIG_CFG, SLOPE, TRIG_SLOPE_RISE) |
@@ -103,9 +102,9 @@ int capture_configure(const capture_cfg_t *c, capture_info_t *info)
 	Xil_Out32(REG(AUTO_TIMEOUT), FLD(AUTO_TIMEOUT, NUM_SAMPLES, c->auto_timeout));
 	Xil_Out32(REG(IRQ_ENABLE), 0);   /* polled */
 
-	INFO("acquisition: decim sample /%u -> %u S/s, pre %u + post %u samples, trigger level "
+	INFO("acquisition: decim %s /%u -> %u S/s, pre %u + post %u samples, trigger level "
 	     "rising %d codes hyst %u, auto %u (timeout %u samples)",
-	     c->decim_factor, c->f_adc_hz / c->decim_factor, c->pre_len, c->post_len,
+	     c->decim_mode ? "average" : "sample", c->decim_factor, c->f_adc_hz / c->decim_factor, c->pre_len, c->post_len,
 	     (int)c->trig_level_codes, c->trig_hyst_codes, c->trig_auto, c->auto_timeout);
 	return 0;
 }

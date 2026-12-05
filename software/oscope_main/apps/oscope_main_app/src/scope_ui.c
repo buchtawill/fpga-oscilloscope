@@ -515,41 +515,48 @@ void scope_ui_panel_update(scope_ui_t *ui, const scope_stats_t *st)
 	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
 	r++;
 
-	panel_line(ui, r++, "MEASUREMENTS", SCOPE_COL_HEAD);
-	label(&f, buf, sizeof(buf), "Vpp");
-	fmt_fixed(&f, m->vpp_v, 3, 0);
-	fmt_str(&f, " V");
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
-	label(&f, buf, sizeof(buf), "Freq");
-	if (m->freq_valid)
-		fmt_freq(&f, m->freq_hz);
-	else
-		fmt_str(&f, "---");
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
-	label(&f, buf, sizeof(buf), "Period");
-	if (m->freq_valid)
-		fmt_time(&f, m->period_s);
-	else
-		fmt_str(&f, "---");
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
-	label(&f, buf, sizeof(buf), "Mean");
-	fmt_fixed(&f, m->mean_v, 3, 0);
-	fmt_str(&f, " V");
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
-	label(&f, buf, sizeof(buf), "Min/Max");
-	fmt_i32(&f, m->min_code, 0);
-	fmt_str(&f, " / ");
-	fmt_i32(&f, m->max_code, 0);
-	fmt_str(&f, " codes");
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
-	label(&f, buf, sizeof(buf), "HW trl");
-	fmt_i32(&f, st->hw_min_code, 0);
-	fmt_str(&f, " / ");
-	fmt_i32(&f, st->hw_max_code, 0);
-	fmt_str(&f, " codes");
-	panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_DIM);
-	r++;
-
+	if (st->zero_row[0]) {   /* calibration apps: 8 text rows + blank (32 panel rows in all) */
+		int i;
+		panel_line(ui, r++, st->zero_title ? st->zero_title : "ZERO LEVEL", SCOPE_COL_HEAD);
+		for (i = 0; i < SCOPE_ZERO_ROWS && st->zero_row[i]; i++)
+			panel_line(ui, r++, st->zero_row[i], i < 4 ? SCOPE_COL_TEXT : SCOPE_COL_DIM);
+		r++;
+	} else {
+		panel_line(ui, r++, "MEASUREMENTS", SCOPE_COL_HEAD);
+		label(&f, buf, sizeof(buf), "Vpp");
+		fmt_fixed(&f, m->vpp_v, 3, 0);
+		fmt_str(&f, " V");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		label(&f, buf, sizeof(buf), "Freq");
+		if (m->freq_valid)
+			fmt_freq(&f, m->freq_hz);
+		else
+			fmt_str(&f, "---");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		label(&f, buf, sizeof(buf), "Period");
+		if (m->freq_valid)
+			fmt_time(&f, m->period_s);
+		else
+			fmt_str(&f, "---");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		label(&f, buf, sizeof(buf), "Mean");
+		fmt_fixed(&f, m->mean_v, 3, 0);
+		fmt_str(&f, " V");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		label(&f, buf, sizeof(buf), "Min/Max");
+		fmt_i32(&f, m->min_code, 0);
+		fmt_str(&f, " / ");
+		fmt_i32(&f, m->max_code, 0);
+		fmt_str(&f, " codes");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_TEXT);
+		label(&f, buf, sizeof(buf), "HW trl");
+		fmt_i32(&f, st->hw_min_code, 0);
+		fmt_str(&f, " / ");
+		fmt_i32(&f, st->hw_max_code, 0);
+		fmt_str(&f, " codes");
+		panel_line(ui, r++, fmt_cstr(&f), SCOPE_COL_DIM);
+		r++;
+	}
 	panel_line(ui, r++, "ACQUISITION", SCOPE_COL_HEAD);
 	label(&f, buf, sizeof(buf), "wfm/s");
 	fmt_fixed(&f, st->wfm_per_s, 1, 0);

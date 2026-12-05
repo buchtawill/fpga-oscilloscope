@@ -1,7 +1,7 @@
 ---
 title: MicroBlaze System
 area: rtl
-updated: 2026-12-05 21:15 UTC
+updated: 2026-12-05 23:30 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, fpga/oscope_main/oscope_main_proj/oscope_main_proj.runs/impl_1/, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd]
 ---
 # MicroBlaze system (`design_1`)
@@ -12,13 +12,13 @@ All AXI runs on MIG `ui_clk` (87.504375 MHz) except the VDMA (148.5 MHz pixel cl
 | Cell | IP | Address / notes |
 |---|---|---|
 | `microblaze_0` | MicroBlaze V (`microblaze_riscv` 1.0), FPU, 8 KB D$ (write-through) / 4 KB I$ | one external interrupt input (see below) |
-| `microblaze_0_local_memory` | LMB BRAM 16 KB | 0x0000_0000 (I + D) |
+| `microblaze_0_local_memory` | LMB BRAM **64 KB** (was 16 KB until 2026-12-05 20:03 UTC; `system_bd.tcl` range 0x10000, checked 2026-12-05 23:25 UTC) | 0x0000_0000 (I + D); holds the app's hot data (`.lmb_bss`) and 16 KB stack, which fixed the VGA lock loss ([video pipeline](video_pipeline.md)) |
 | `mdm_1` | `mdm_riscv` 1.0; **C_DBG_MEM_ACCESS 1** (`M_AXI` → `axi_smc_mem` S04, address space `mdm_1/Data` = DDR only); C_DBG_REG_ACCESS **0** (setting it removes JTAG debug, see [Build flow](build_flow.md); reverted 2026-11-30 04:53 UTC) | xsdb target `RISC-V` → `Hart #0` |
 | `mig_7series_0` | MIG 7-series, see [DDR3](../pcb/ddr3_layout.md) | 0x8000_0000, 256 MB |
 | `axi_smc_mem` | SmartConnect, S00 DC, S01 IC, S02 VDMA MM2S (148.5 MHz, aclk1), S03 DMA S2MM, S04 MDM debug memory access → MIG; NUM_CLKS 2 (2026-11-29 18:46 UTC) | |
 | `axi_periph` | AXI Interconnect 2.1 (min area), M_AXI_DP → M00..M05 | |
 | `axi_uartlite_0` | UART Lite 115200 | 0x4060_0000 |
-| `axi_seven_seg_v1_0_0` | module ref `seven_seg`, see [custom IP](custom_ip.md) | 0x0000_4000 |
+| `axi_seven_seg_v1_0_0` | module ref `seven_seg`, see [custom IP](custom_ip.md) | 0x0001_0000 (4 KB; moved above the 64 KB LMB, `system_bd.tcl` line 1022, checked 2026-12-05 23:25 UTC) |
 | `axi_intc_0` | AXI INTC 4.1, fed by `irq_concat` (In0 VDMA, In1 DMA S2MM, In2 ad9215, In3 UART) | 0x4120_0000 |
 | `axi_vdma_0` | VDMA 6.3, MM2S only, all clocks 148.5 MHz, burst 8, 64-bit, line buffer 512 (reverted 2026-11-29 19:28 UTC; VDMA async=0); see [video pipeline](video_pipeline.md) | 0x44A0_0000 |
 | `ad9215_capture_0` | module ref `ad9215_capture_wrapper`, see [architecture](ad9215_capture_arch.md) | 0x44A1_0000 (4 KB) |
@@ -37,7 +37,7 @@ Software: [Vitis flow](../sw/vitis_flow.md). Build: [build flow](build_flow.md).
 ## Resource budget (routed oscope_main, 2026-11-26, before any ADC/DMA IP)
 From `report_utilization -hierarchical` on `impl_1/design_1_wrapper_routed.dcp`:
 - XC7A50T: 75 RAMB36 total (2,700 Kb). Used 11.5, free 63.5.
-- MicroBlaze V: 5 RAMB36 (8 KB D-cache + 4 KB I-cache) + 4 RAMB36 LMB (16 KB) = 9. 6 DSPs (FPU on).
+- MicroBlaze V: 5 RAMB36 (8 KB D-cache + 4 KB I-cache) + 4 RAMB36 LMB (16 KB; 16 RAMB36 now with the 64 KB LMB) = 9 at that time. 6 DSPs (FPU on).
 - VDMA (MM2S, 24-bit): 2 RAMB36 + 1 RAMB18. MIG, SmartConnect, VTC: 0.
 - LUTs 22.6k / 32.6k (69%), so the remaining fabric is the tighter budget, not BRAM.
 
@@ -90,7 +90,7 @@ Routed (2026-11-29 18:55 UTC, + waveform gen, video debug GPIO, stream monitor, 
 20,386 LUT (62.5%), 38.5 BRAM tiles.
 Routed (2026-12-05 21:33 UTC, main after the dac-awg merge: LMB 64 KB + `dac_awg_0`): WNS +0.257 ns, WHS +0.013 ns,
 22,668 LUT (69.5%), 51 BRAM tiles, 14 IOB FFs. Earlier dac-awg-only build (2026-12-05 21:10 UTC, LMB 16 KB): WNS +0.271 ns, WHS +0.022 ns, 22,698 LUT (69.6%),
-24,962 FF, 39 BRAM tiles; DAC pins in IOB flops (14 IOB FFs total). Not on hardware.
+24,962 FF, 39 BRAM tiles; DAC pins in IOB flops (14 IOB FFs total). Exercised by the HW-validated runs of 2026-12-05 (user).
 Routed (2026-11-29 19:28 UTC, cleanup build: VDMA burst 8/64-bit/512 on 148.5 MHz, stream monitor + its 2 GPIOs removed, `axi_periph` NUM_MI 7, vid status GPIO + blank gate kept): WNS +0.549 ns, WHS +0.010 ns, 19,907 LUT (61.1%), 30 BRAM tiles (29 RAMB36 + 2 RAMB18). Pending hardware validation.
 > [!unverified] `report_cdc` not reviewed for the new adc_clk crossings in the full design.
 

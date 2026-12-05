@@ -1,7 +1,7 @@
 ---
 title: Analog Front End
 area: pcb
-updated: 2026-12-05 20:35 UTC
+updated: 2026-12-05 23:30 UTC
 sources: [board/eagle/reva_artix.sch, board/analog-sim/Attenuator.xlsx, board/analog-sim/Simulation/front_end.asc, board/analog-sim/Simulation/attenuator.asc, board/analog-sim/Simulation/single-to-dif.asc, board/fab/reva/bom-041123.xlsx, docs/ad9215.pdf, fpga/oscope_main/src/constraints/oscope_main.xdc, fpga/shared_ip/ad9215_capture/rtl/ad9215_ctrl.sv, fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl]
 ---
 # Analog front end
@@ -81,12 +81,15 @@ a few percent absolute error until calibrated.
   contact. This is also why the low-Z clamp (see [capture arch](../rtl/ad9215_capture_arch.md)) closes K3 only
   as a last resort: the resistor absorbs the overvoltage.
 - **Source impedance seen by the buffer** (Thevenin of the string): /1 ~0 ohm, /5 160 kohm, /20 47.5 kohm,
-  plus 24.9 ohm. The ADA4899 bias current (errata: "too high") drops mV across 160 kohm: expect a DC offset
-  of tens of mV at the BNC in the /5 and /20 ranges (not measured).
-- **Bandwidth:** with no compensation caps, 160 kohm x a few pF of ADA4899 + trace capacitance is a pole at
-  ~0.3 to 1 MHz on /5 and ~1 to 3 MHz on /20 [D, rough]; /1 is limited by the op-amp and AD8132 (tens of MHz).
-  The divider is **not frequency-compensated**: expect amplitude errors above a few hundred kHz on the
-  attenuated ranges.
+  plus 24.9 ohm. The ADA4899 bias current (errata: "too high") drops volts-scale offsets across 160 kohm:
+  **measured +296 mV at the BNC on range 2 (/5), see *Measured on hardware*.**
+- **Bandwidth:** with no compensation caps, the source R into the ADA4899 + relay + trace capacitance is a low-pass:
+  /20 tap 47.5 kohm into ~10-30 pF gives fc ~110-335 kHz, /5 (160 kohm) is worse [D, rough, as of 2026-12-05 21:45 UTC];
+  /1 is limited by the op-amp and AD8132 (tens of MHz). The divider is **not frequency-compensated**.
+  **HW observation (user, 2026-12-05 21:45 UTC):** on range 0 (/20), 1 Mohm DC, the amplitude falls off strongly above ~100 kHz
+  (not decimation: 50 MS/s, decim 1). Cause = uncompensated divider RC: likely, **not verified**. The user will simulate it in LTspice
+  (`board/analog-sim/Simulation/attenuator.asc`). Check: range 4 (/1, bypasses the divider) with <= 2 Vpp at 1 MHz should keep amplitude.
+  Fix for rev B / rework: compensated attenuator (equal R*C per leg, trimmer), or a buffer before the divider.
 - **Common mode / offset:** `VOCM` = 3.3 V / 2 = 1.65 V [D] sets both ADC inputs' common mode, inside the
   AD9215's allowed VREF/2 .. (AVDD + VREF)/2 = 0.5 .. 2.15 V (datasheet) and equal to AVDD/2 (recommended).
   The ground-referenced bipolar input needs no offset: code 512 = 0 V input, **assuming** the buffers' offset
@@ -96,6 +99,16 @@ a few percent absolute error until calibrated.
 - **Overload:** nothing limits the input before the ADA4899 (internal ESD only): >~ +-5 V at the BNC in the /1
   ranges 4-5 can damage it; the /20 and /5 taps reduce the voltage at the ADA4899 but the 0402 string and relay contacts have no
   voltage rating in the repo [U]. Treat the input as 0 to +-5 V unless the ratings are checked.
+
+## Measured on hardware (user, 2026-12-05)
+Zero offsets with the BNC shorted (`oscope_adc_zero_avg`, HW average 1024; stored in `calib.h` `cal_zero_offset_codes[]`):
+| Range | Offset | At the BNC | At the ADA4899 input | As of |
+|---|---|---|---|---|
+| 4 (/1 x1, 2 Vpp, 1.953 mV/code) | **-6.981 codes** | -13.6 mV | -13.6 mV (chain offset, ~0 ohm source) | 2026-12-05 23:20 UTC |
+| 2 (/5 x1, 10 Vpp, 9.766 mV/code) | **+30.329 codes** (earlier run +30.404, repeatability ~0.08 code) | +296 mV | +59.4 mV | 2026-12-05 23:45 UTC |
+- **Interpretation (unverified):** the +73 mV difference across the /5 tap's 160 kohm source resistance implies ~**0.46 uA ADA4899 input bias current** (the known "bias too high" erratum, [errata](errata.md)). It predicts about +8 mV at the amp = ~+4 codes on range 0 (/20, 47.5 kohm), not measured. Ranges 0, 1, 3, 5 not measured.
+- **Open question:** range 2 with the BNC **floating** reads ~+224 codes (vs +30.3 shorted); the simple ~0.46 uA model does not explain the magnitude (open-input resistance of the string is 1 Mohm to GND, floating pickup / leakage?).
+- Noise floor, range 4, shorted: 0.48 codes rms, -57.6 dBFS, ENOB 9.3, see [ADC](adc_ad9215.md). Absolute gain per range, VREF and bandwidth per range are not measured yet.
 
 ## Uncertain / to verify
 - **[U] Relay contact polarity.** K3 / K4 (9814) are drawn normally open and K1 / K0 (1462051-2) with pin 20 = NC,
@@ -114,7 +127,7 @@ a few percent absolute error until calibrated.
   disable levels referenced to the negative rail? A 0 V "low" could then still read as enabled
   (both buffers on, outputs fighting). Also the 3.3 V LVCMOS high into an HC input at Vcc = 4.5 V (VIH 3.15 V)
   has little margin. **Check:** scope `UNITY_EN` / `X2_EN` and the buffer outputs per gain setting.
-- **[U] Divider accuracy:** 1 % resistors assumed (BOM tolerance not read) -> ~1 % ratio error per tap,
+- **[U] Divider accuracy** (the /5 offset measurement above suggests the source impedance matters more than the ratio error): 1 % resistors assumed (BOM tolerance not read) -> ~1 % ratio error per tap,
   plus the ADA4899 input resistance loading the /20 tap (47.5 kohm source; a few 0.1 %, datasheet value not in the repo). The /5 and /20 ratios are exact for the nominal
   values (200k/1M, 50k/1M); `Attenuator.xlsx` and `attenuator.asc` use the same 800k / 150k / 50k string
   (cross-checked 2026-12-05 20:35 UTC). The old `attenuation_mux.v` range table is not in the repo
@@ -137,10 +150,11 @@ a few percent absolute error until calibrated.
 | `DAC sim/DAC1.asc` | DAC output |
 
 ## Known issues
-- ADA4899 input bias current too high for the attenuator impedance ([errata](errata.md)).
+- ADA4899 input bias current too high for the attenuator impedance: **confirmed in effect, +296 mV at the BNC on /5** ([errata](errata.md)).
 - DAC-out BNC not flush with board edge.
-- No input protection, no compensation of the attenuator, AFE reset state has both buffers disabled (all [S]/[D] above).
+- No input protection, no compensation of the attenuator (bandwidth roll-off above ~100 kHz on /20 and /5, above), AFE reset state has both buffers disabled (all [S]/[D] above).
 
 ## Open questions
-- Measure bandwidth, offset and absolute gain per range (needs hardware); replace the derived table in
-  `software/oscope_main/apps/oscope_main_app/src/calib.h` with measured values.
+- Measure bandwidth, remaining zero offsets and absolute gain per range (needs hardware); replace the derived table in
+  `software/oscope_main/apps/oscope_main_app/src/calib.h` with measured values (zero offsets of ranges 2 and 4 are in).
+- What produces +224 codes on a floating input, and does the offset scale with the source impedance as modelled?

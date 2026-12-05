@@ -1,15 +1,15 @@
 ---
 title: oscope_main_app (architecture)
 area: sw
-updated: 2026-12-05 21:43 UTC
+updated: 2026-12-05 23:30 UTC
 sources: [software/oscope_main/apps/oscope_main_app/, software/oscope_main/scripts/vitis_common.py, fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl, fpga/shared_ip/ad9215_capture/rtl/ad9215_readout.sv, fpga/oscope_main/src/bd/system_bd.tcl]
 ---
 # `oscope_main_app`: full-datapath self test with a scope screen
 
 (Renamed from `oscope_self_test` 2026-12-05 21:10 UTC; old log entries keep the old name.)
 
-**Run mode (as of 2026-12-05 21:10 UTC, built + host-tested, pending HW):** one ELF, the sample source is chosen at run time:
-`make run APP=oscope_main_app MODE=<self_test|real>`, default **self_test** (`runmode.[ch]`).
+**Run mode (HW-validated by the user 2026-12-05, git 7640e87 / a95814c / 91d76cb; time not recorded):** one ELF, the sample source is chosen at run time:
+`make run APP=oscope_main_app MODE=<self_test|real>`, default **real** via the Makefile (changed 2026-12-05 22:35 UTC; the ELF itself still boots self_test if run without a mode write, e.g. plain xsdb) (`runmode.[ch]`).
 - `self_test`: ad9215_capture test generator (2 s sine/square/triangle cycle, "2 Vpp = 512 codes", 1 V/div): the old behaviour.
 - `real`: ADC passthrough (`TEST_CTRL.PATTERN_SELECT = 0`), AFE 1 Mohm / DC / `APP_AFE_RANGE`, per-range calibration. See *ADC mode*.
 - Mechanism: global `volatile uint32_t g_run_mode` in initialised `.data` (default `RUN_MODE_SELF_TEST` = `0x4D4F4400`; `real` =
@@ -25,12 +25,12 @@ whole sample path of the [datapath](../rtl/datapath.md) with the
 screen on the 1080p60 VGA output ([video pipeline](../rtl/video_pipeline.md)).
 Build / run: [Vitis flow](vitis_flow.md) (`make oscope_main_app`, user runs `make run APP=oscope_main_app [MODE=real]`).
 
-**Status:** the test-source version ran on hardware (2026-11-30, see `status.md`); the run-mode build (2026-12-05 21:10 UTC, 0 app warnings, host test passes in both modes) and `MODE=real` are **not yet run on hardware**. See *Status*.
+**Status (as of 2026-12-05 23:30 UTC):** runs on hardware in both modes (self_test end to end, real ADC, and the AOUT -> AIN loopback with the DAC sweep), video locked (`vlock lost=0`); see [status](../status.md) and *Status* below. Current defaults (`app_config.h`): real mode, **500 us/div**, decim 200 (250 kS/s), 1250-sample records (625/625), AUTO_TIMEOUT 12,500 samples (50 ms), default AFE range **2** (/5 x1, 10 Vpp, 1.25 V/div), self_test source 1 kHz, `APP_VIDEO_DEBUG` 0 (the draw-only / stress variants turn it on), record timeout derived from the trigger settings.
 
 ```
-ad9215_test_src (pattern 10, table sine 10 kHz, P2P 512)        adc_clk 50 MHz
-  -> ad9215_decim (sample, /40 -> 1.25 MS/s)
-  -> ad9215_trigger (level 0, rising, hyst 8 codes, AUTO 10 ms)
+ad9215_test_src (self_test) or ADC (real)                       adc_clk 50 MHz
+  -> ad9215_decim (sample, /200 -> 250 kS/s; draw-only variants /40)
+  -> ad9215_trigger (level 0, rising, hyst 8 codes, AUTO 50 ms)
   -> ring (32K) -> readout: AXIS 16 bit, 1 packet/record (32 B hdr + 1250 x 2 B + 24 B trl = 2556 B)
   -> axi_dma_adc S2MM (simple mode, polled)  -> DDR record buffer (ping-pong A/B)
   -> MicroBlaze: invalidate, parse (record), check, measure, draw trace + stats
@@ -75,14 +75,27 @@ the framebuffer as a PPM screenshot (layout check without hardware).
   `_bm`/`_bp` field macros. Never dereference the generated struct: it is `__packed__`, so GCC
   would emit byte accesses on RV32.
 
-## DAC pairing and 50 us/div timebase (2026-12-05 21:43 UTC, built, pending HW)
-- **Timebase (full app):** 50 us/div, 500 us screen, decim 20 (sample mode) = 2.5 MS/s, pre/post 625/625 (1250 samples = 1 px/sample), AUTO_TIMEOUT 25,000 samples (10 ms). self_test source 10 kHz (5 periods on screen). Draw-only variants keep 1.25 MS/s / 100 us/div.
-- **`dac_seq.[ch]` (MODE=real only):** the `dac_awg_demo` sequence on AOUT while the scope captures AIN (cable AOUT -> AIN). `dac_seq_init()` after capture config (ID `0xDAC26301` check; mismatch = WARN, scope runs without DAC), `dac_seq_poll(now)` once per main-loop pass. Parameters come from elapsed time (not step counts), so a ~10 ms pass does not slip the schedule; PHASE_INC / GAIN written only on change. Per waveform 20 s (sine, square, triangle, repeat): 0-10 s log sweep 1 -> 100 kHz full amplitude, 10-15 s amp 0 -> 100 % at 1 kHz, 15-20 s at 100 kHz. Waveform change: amp 0, CTRL not enabled (0 V), table reload (sine table cached at init), enable. UART: one INFO line per segment start + error/frames line per waveform; panel "DAC sine 12.3 kHz 100%" line, report ` dac=sine/12.3kHz/100%`.
-- Build: `APP_BUILD_OPTIONS["oscope_main_app"]` also copies `fpga/shared_ip/dac_awg/rdl/out/dac_awg_regs.h` (`make -C fpga/shared_ip/dac_awg regs`). Host test excludes `dac_seq.c` (Xilinx headers).
-- Expect at AIN (range 0, +-20 V, 5 V/div): ~6.6 Vpp unloaded = ~165 codes ~ 1.3 div; roll-off above ~100 kHz from the uncompensated input divider (log 2026-12-05 21:45 UTC).
+## Calibration variants `oscope_adc_zero_avg` and `oscope_adc_noise` (built 2026-12-05 22:54 UTC; HW-run 2026-12-05, results below)
+Replace the single `oscope_adc_zero` of 22:33 UTC. Both are `APP_ADC_ZERO=1` plus one flavour flag and an `APP_AFE_RANGE` (`oscope_adc_noise` 4; `oscope_adc_zero_avg` currently **2**, /5 x1, 10 Vpp; `variants.txt`) (`variants.txt`);
+input grounded (BNC shorted or a 50 ohm cap): `make run APP=oscope_adc_zero_avg` / `make run APP=oscope_adc_noise` (no `MODE`: the Makefile only passes it for `oscope_main_app%`; both force real mode, a given `MODE` is warned about and ignored).
+- Common: normal scope app (screen, capture, DMA, panel) with run mode forced REAL (`g_run_mode` ignored, logged at boot), AFE range 4 (/1 x1, 2 Vpp, 1 Mohm, DC, 1.953 mV/code), DAC untouched (`APP_DAC_SEQ 0`), pattern cycle off, pre/post 625/625 = 1250-sample records, **AUTO_TIMEOUT = ~1 ms of samples** (the trigger is irrelevant, records stream back to back).
+- Statistics (`zero_stats.[ch]`, pure C, host-tested): every sample of every clean record goes into a window accumulator (int64 sum, uint64 sumsq, count, min, max; `frac_bits` selects the unit), one extra integer pass per record, accumulators + histogram `SCOPE_HOT_DATA` (LMB). Every `APP_ZERO_WINDOW_MS` (5000) one UART line + a `hist` line (8 bins round(mean)-3..+4, `other=` outside) + panel section; total = cumulative since start. mV = codes x `CAL_VOLTS_PER_CODE` (uncalibrated 1.953 mV/code: a nonzero mean is the offset to calibrate). pp = max - min.
+- **`oscope_adc_noise`** (`APP_ZERO_NOISE=1`): sample mode, DECIM_FACTOR 1 -> 50 MS/s, 1250 samples = 25 us = 2.5 us/div, AUTO_TIMEOUT 50000 samples. Integer codes (`frac_bits 0`). UART `noise: win mean=+4.123 codes (+8.05 mV) rms=0.81 codes (1.58 mV) pp=5 codes (9.77 mV) enob=8.4 min/max=2/7 n=... | total ...`; panel header `NOISE FLOOR` (window mean / rms / pp / min-max / ENOB / n, total mean / rms). ENOB = `10 - log2(rms / 0.28868)` clamped to 10. Histogram bin = code.
+- **`oscope_adc_zero_avg`** (`APP_ZERO_AVG=1`): `DECIM_MODE` 1 (average), `AVG_COUNT_LOG2` 10 -> 1024 samples per word, 50 MS/s / 1024 = 48.83 kS/s (`APP_SAMPLE_RATE_HZ` = 48828, integer), AUTO_TIMEOUT 49 samples (~1 ms). Word = `{sample[14:0], ovr}`; the averaged value in 1/32-code units is `(int16_t)word >> 1` (`ad9215_decim.sv` `avg_norm`: n > 5 -> acc >>> (n-5) rounded, 15-bit saturated), so the accumulator runs in 1/32-code units (`frac_bits 5`; 32-bit sum exact per 8192-sample chunk, v^2 in uint64; histogram bin = floor(code)) and the mean keeps sub-LSB resolution; results are converted to codes once per window (mean 3 decimals, pp / min / max 3 decimals, no ENOB). UART prefix `zero(avg1024):` plus a note line: **rms / pp / min / max are of the 1024-averaged samples, not the raw noise floor** (use `oscope_adc_noise` for that); panel header `ZERO LEVEL (AVG 1024)`, row 4 `(avg of 1024)`.
+  Display: 1250 samples = 25.6 ms -> **2.56 ms/div** (not 1-2-5; the screen code computes samples/screen = 10 x time/div x rate, so 1250 samples fill it; label prints `2560 us/div`). Trace drawing / measure use `rec_word_code` = word >> 6 = integer codes (fine for drawing). The panel `Rate` row reads `0.049 MS/s (/1024)`.
+- `capture_cfg_t` gained `decim_mode` / `avg_log2` (every other build: sample mode, log2 0, as before); `capture_configure` writes them to DECIM.
+- **Record timeout fix (2026-12-05):** HW showed constant record timeouts and few wfm/s with the old `oscope_adc_zero`: a grounded input never crosses the trigger hysteresis, so every record waits for the auto trigger (AUTO_TIMEOUT 12500 samples = 50 ms at 250 kS/s, plus pre/post fill) while `APP_RECORD_TIMEOUT_US` was a fixed 50 ms. Now `APP_RECORD_TIMEOUT_US` (all builds) = 2 x (PRE + AUTO_TIMEOUT + POST) / sample rate + 20 ms (64-bit intermediate in `app_config.h`): oscope_main_app 130000 us, oscope_adc_zero_avg 73207 us, oscope_adc_noise 22050 us.
+- **HW results (user, 2026-12-05):** zero offsets, BNC shorted: range 4 (/1 x1) **-6.981 codes** (-13.6 mV), range 2 (/5 x1) **+30.329 codes** (+296 mV at BNC; earlier run +30.404, repeatability ~0.08 code); both stored in `calib.h` `cal_zero_offset_codes[]` (ranges 0, 1, 3, 5 not measured). `APP_ZERO_APPLY_CAL` 1 subtracts the stored offset in the calibration apps (validated: corrected mean -0.12 codes). Floating BNC on range 2 reads ~+224 codes (open question, [front end](../pcb/analog_front_end.md)).
+  Noise floor (`oscope_adc_noise`, range 4, shorted, 50 MS/s raw, `logs/oscope_cal.log`, 2026-12-06 00:05 UTC log stamp): rms 0.48 codes (0.94 mV), pp 4 codes, ENOB 9.3, nf = 20 log10(rms / 362.04 codes) = **-57.6 dBFS** (ideal 10-bit -61.96), ~77 % of samples in one code, 115 wfm/s, tmo=0, `vlock lost=0` (the extra stats pass keeps the video locked). The panel / UART now print `nf=` in dBFS.
 
-## ADC mode (`MODE=real`; as of 2026-12-05 21:10 UTC)
-Bring-up order in `main.c` (all before ARM): `capture_quiesce` -> `capture_configure` (ADC_CTRL = PDWN 0 + OFFSET_BIN 1 (the board strap);
+## DAC pairing (MODE=real, HW-validated 2026-12-05; timebase since changed to 500 us/div)
+- **Timebase (full app, since 2026-12-05 22:25 UTC):** 500 us/div, 5 ms screen, decim 200 = 250 kS/s, pre/post 625/625 (1250 samples = 1 px/sample), AUTO_TIMEOUT 12,500 samples (50 ms, > one 100 Hz period). self_test source 1 kHz (5 periods on screen). (Earlier today: 50 us/div / 2.5 MS/s, 10 kHz test source.) Draw-only variants keep 1.25 MS/s / 100 us/div.
+- **`dac_seq.[ch]` (MODE=real only):** the `dac_awg_demo` sequence on AOUT while the scope captures AIN (cable AOUT -> AIN). `dac_seq_init()` after capture config (ID `0xDAC26301` check; mismatch = WARN, scope runs without DAC), `dac_seq_poll(now)` once per main-loop pass. Parameters come from elapsed time (not step counts), so a ~10 ms pass does not slip the schedule; PHASE_INC / GAIN written only on change. Per waveform 20 s (sine, square, triangle, repeat); the real-mode sweep is **100 Hz -> 10 kHz** (`F_START`/`F_STOP`, since 22:25 UTC; the `dac_awg_demo` app keeps 1 -> 100 kHz). `OFFSET_0V` = **2063** (board-calibrated 0 V at AOUT, [DAC output](../pcb/dac_ltc2630.md)). Waveform change: amp 0, CTRL not enabled (0 V), table reload (sine table cached at init), enable. UART: one INFO line per segment start + error/frames line per waveform; panel "DAC sine 12.3 kHz 100%" line, report ` dac=sine/12.3kHz/100%`.
+- Build: `APP_BUILD_OPTIONS["oscope_main_app"]` also copies `fpga/shared_ip/dac_awg/rdl/out/dac_awg_regs.h` (`make -C fpga/shared_ip/dac_awg regs`). Host test excludes `dac_seq.c` (Xilinx headers).
+- AOUT is up to ~6.6 Vpp unloaded; with the default range 2 (10 Vpp full scale) that is ~675 codes. Amplitude roll-off above ~100 kHz on the /20 and /5 ranges (uncompensated divider, see [front end](../pcb/analog_front_end.md)).
+
+## ADC mode (`MODE=real`; HW-validated 2026-12-05)
+Bring-up order in `main.c` (all before ARM): `capture_quiesce` -> `capture_configure` (ADC_CTRL = PDWN 0 + OFFSET_BIN `APP_ADC_OFFSET_BIN` = **0**: the rev A AD9215 outputs two's complement, HW-verified 2026-12-05 21:00 UTC;
 AFE register from the range table; TEST_CTRL.PATTERN_SELECT = 0; decim / trigger / lengths as before) ->
 `capture_adc_wait_ready(100 ms, +10 ms margin)` polls STATUS.ADC_READY and !AFE_SETTLING (error message with STATUS/ERR and halt
 `FA12` on timeout) -> DMA arm -> `capture_start`. There is no "ADC clock enable" bit: the ODDR clock to B4 runs from reset.
@@ -91,12 +104,12 @@ ADC_READY needs the 8 ms wake timer from reset / PDWN release; the AFE write res
 | Setting | Value (default) | Where |
 |---|---|---|
 | source | ADC passthrough | `g_run_mode` = real (the pattern cycle only runs in self_test mode) |
-| range | `APP_AFE_RANGE` 0 = least sensitive: k1k0 `00` (/20), GAIN 1 (x1): **+-20 V (40 Vpp), 39.06 mV/code**, 5 V/div | `calib.h` `cal_ranges[]`, table + derivation in [front end](../pcb/analog_front_end.md) |
+| range | `APP_AFE_RANGE` default **2** (since git 1a2ecf2 "Default to divided by 5 mode"): k1k0 `01` (/5), GAIN 1 (x1): **+-5 V (10 Vpp), 9.766 mV/code**, 1.25 V/div (range 0 = least sensitive: /20 x1, 40 Vpp, 39.06 mV/code, 5 V/div) | `calib.h` `cal_ranges[]`, table + derivation in [front end](../pcb/analog_front_end.md) |
 | input | 1 Mohm (`APP_AFE_50OHM 0`), DC (`APP_AFE_AC_COUPLED 0` -> K_ACCPL_N = 1), low-Z clamp off (`APP_AFE_LOWZ_CLAMP 0`; `CTRL.OHSHIT_LOWZ_CLAMP` kept by `capture_start`) | `app_config.h` |
 | trigger | rising, level 0 codes (= 0 V diff = code 512), hysteresis 8 codes, AUTO on | unchanged: no signal still draws a flat line |
 | screen | V/div = full scale / 8 so the 10-bit range fills the 8 divisions (0.977 px/code); panel shows `Source ADC (BNC input)`, `Range 0: +-20 V, 1M DC`, flow line `ADC>DMA>...`; UART report starts with `src=ADC`; `INFO` at start prints the range, full scale and uV/code | `scope_ui.c`, `main.c` |
 
-Range table (derived from the schematic, **uncalibrated**; the VREF = 1 V assumption is unverified): index 0..5 =
+Range table (derived from the schematic, **uncalibrated** apart from the two zero offsets; the VREF = 1 V assumption is unverified): index 0..5 =
 +-20, +-10, +-5, +-2.5, +-1, +-0.5 V, i.e. 40, 20, 10, 5, 2, 1 Vpp, V/code = full scale / 1024. `host_sim` checks the table against the
 gain chain (divider x buffer x AD8132 x ADC span). Host test: `make -C apps/oscope_main_app/test` builds one binary and runs it in both
 modes (`out/screen_real.ppm`, `out/screen_self_test.ppm`; also checks that bad `g_run_mode` words fall back to self_test).
@@ -104,7 +117,7 @@ modes (`out/screen_real.ppm`, `out/screen_self_test.ppm`; also checks that bad `
 ## DDR layout (256 MB @ 0x8000_0000)
 | Address | Size | Use |
 |---|---|---|
-| 0x8000_0000 | ELF, 73 KB incl. bss, stack 16 KB, heap 2 KB (ends 0x8001_23C0) | program (default linker script, DDR) |
+| 0x8000_0000 | ELF (code, .data, .bss, heap 2 KB; ends ~0x8001_23C0 in the 2026-11-30 build) | program (DDR). Since 2026-12-05 the **16 KB stack and the hot data (`.lmb_bss`, ~12.5 KB) are in the 64 KB LMB** (`stack_in_lmb`, `lmb_bss`), `_end = _heap_end` |
 | 0x8100_0000 | 6,220,800 (1920 x 1080 x 3) | framebuffer, scanned out by VDMA (same as color_bars) |
 | 0x8180_0000 | 6,220,800 | background copy (graticule + static labels), source for trace erase |
 | 0x8200_0000 | 128 KB | record buffer A (DMA S2MM) |
@@ -123,14 +136,14 @@ the CPU parses it.
 | Setting | Register / field | Value | Why |
 |---|---|---|---|
 | test pattern | TEST_CTRL.PATTERN_SELECT | 10 (table sine) | recommended generator |
-| frequency | TEST_PHASE_INC | round(10 kHz x 2^32 / 50 MHz) = **858,993** -> 9,999.995 Hz | computed in code from `APP_F_ADC_HZ`, `APP_TEST_FREQ_HZ` |
+| frequency | TEST_PHASE_INC | self_test: round(f x 2^32 / 50 MHz), f = `APP_TEST_FREQ_HZ` (**1 kHz** in the full app since 22:25 UTC; 10 kHz in draw-only: 858,993 -> 9,999.995 Hz) | computed in code from `APP_F_ADC_HZ`, `APP_TEST_FREQ_HZ` |
 | amplitude | TEST_P2P.PEAK_TO_PEAK_CODES | **512** (= "2 Vpp" via `CAL_VOLTS_PER_CODE`) | user decision |
 | offset | TEST_DC.OFFSET_CODES | 0 | mid-scale |
-| decimation | DECIM: MODE 0 (sample), DECIM_FACTOR **20** (full app, since 2026-12-05 21:43 UTC; draw-only: 40) | 2.5 MS/s, 0.4 us/sample | 500 us (10 div x 50 us) = 1250 samples = 1 sample per plot column (plot is 1250 px wide); peak/avg not needed (avg only has 2^n lengths) |
+| decimation | DECIM: MODE 0 (sample), DECIM_FACTOR **200** (full app, since 2026-12-05 22:25 UTC; draw-only: 40) | 250 kS/s, 4 us/sample | 5 ms (10 div x 500 us) = 1250 samples = 1 sample per plot column (plot is 1250 px wide); peak/avg not needed (avg only has 2^n lengths) |
 | record | PRE_LEN / POST_LEN | **625 / 625** (1250 samples, 2556 B packet) | trigger at screen centre, exactly one screen |
 | trigger | TRIG_CFG SOURCE 0 (level), SLOPE 0 (rising), AUTO 1 | | stable trace; AUTO so a broken trigger still shows something (counted) |
 | level / hysteresis | TRIG_LEVEL.LEVEL_Q15 0, HYSTERESIS_Q15 8 x 64 = 512 | 0 V, 8 codes | code c sits at c << 6 in the Q15 word |
-| auto timeout | AUTO_TIMEOUT | 25,000 samples (10 ms at 2.5 MS/s; draw-only 12,500) | 100 periods of 10 kHz without a trigger |
+| auto timeout | AUTO_TIMEOUT | 12,500 samples (50 ms at 250 kS/s; draw-only 12,500 = 10 ms at 1.25 MS/s) | longer than one period of the 100 Hz end of the sweep |
 | holdoff | HOLDOFF | 0 | |
 | mode | CTRL.CONTINUOUS = 1, then ARM | | capture of record k+1 overlaps the CPU work on record k (the readout simply waits on TREADY until S2MM is re-armed) |
 | ADC / AFE | test source: ADC_CTRL, AFE untouched; ADC source: see *ADC mode* | reset values (test source) | the test source does not need the AFE; ARM still waits for ADC_READY (wake 8 ms after reset) |
@@ -206,7 +219,7 @@ the measured rate.
 | `FA11` | VDMA start failed (same as color_bars) |
 | `FA12` | capture / DMA init failed (ID mismatch, DMA reset timeout, stop/drain failed) |
 
-## Expected result
+## Expected result (self_test mode with a 10 kHz source, as in the 2026-11-30 HW run; the current full app uses 1 kHz at 500 us/div)
 Screen: black graticule, red 10 kHz sine, 10 full periods across, rising zero crossing at the
 centre (trigger), 250 px peak-to-peak (2 divisions). Panel: Vpp ~2.00 V (512 codes -> exactly
 2.000 V; table rounding +-1 code), f ~10.000 kHz (nominal f_adc), mean ~0 V, min/max codes
@@ -222,10 +235,9 @@ UART: init lines from each module, then every 2 s
   estimated, pack pixels into 32-bit stores (4 px = 3 words) for horizontal runs.
 - No vsync-synchronised drawing (vsync is only visible as an asynchronous GPIO bit); tearing
   possible when the trace moves.
-- AUTO_TIMEOUT unit (decimated vs full-rate samples) not checked on hardware; harmless either way.
-- The test-source `CAL_VOLTS_PER_CODE` is a user decision, not a calibration. The ADC-source table is derived from the schematic (2026-12-05 20:35 UTC): replace with
-  measured per-range values (VREF error, divider tolerance, offsets; SENSE strap R3/R4 omitted) once the AFE path is measured. The AFE reset value disables both buffers, so a failed AFE write shows a flat line near mid-scale.
-- First HW step: run with nothing connected (BNC open): expect a flat line at ~0 V, then a known signal.
+- AUTO_TIMEOUT unit (decimated vs full-rate samples): the record timeout is derived assuming decimated samples; no timeouts seen on HW (`tmo=0`).
+- The test-source `CAL_VOLTS_PER_CODE` is a user decision, not a calibration. The ADC-source table is derived from the schematic (2026-12-05 20:35 UTC); only the zero offsets of ranges 2 and 4 are measured: replace the rest with
+  measured per-range values (VREF error, divider tolerance, offsets; SENSE strap R3/R4 omitted). The AFE reset value disables both buffers, so a failed AFE write shows a flat line near mid-scale.
 - Interrupts (axi_intc In1 S2MM, In2 ad9215 REC_DONE) not used yet.
 
 ## Status
@@ -234,7 +246,7 @@ UART: init lines from each module, then every 2 s
 | Vitis build `make oscope_main_app` (XSA of 2026-11-30 04:27 UTC) | 2026-11-30 04:39 UTC | OK, 0 warnings in app code (only the usual "LOAD segment with RWX" linker note); text 38,570 / data 1,816 / bss 34,368 B; one LOAD segment 0x8000_0000..0x8001_23C0; `-O2` confirmed on the compile lines; stack 0x4000 |
 | Host test `make -C apps/oscope_main_app/test` (gcc 11) | 2026-11-30 04:39 UTC | all checks pass: parse / length / stats-mismatch detection, Vpp 2.000 V, f within 2 Hz of the DDS value, diff update == fresh draw, re-drawing the same record writes 0 px, erase restores the background exactly, panel idempotent; `test/out/screen.ppm` reviewed (layout as above) |
 | Host test after computed background + packed stores | 2026-12-05 18:00 UTC | all checks pass, additionally: `scope_ui_plot_bg_px` equals the bg surface at all 1251 x 1001 plot pixels; `gfx_write_bytes` / `gfx_put_px2` identical to byte stores for alignments 0..3, lengths 0..64; all 4 variants build, 0 app warnings |
-| Hardware | - | not run with the packed stores (user runs `make run APP=oscope_main_app_draw_only`, then `make run APP=oscope_main_app`) |
+| Hardware (full app, both modes) | 2026-12-05 (time not recorded) | validated by the user, video locked: git 7640e87 (self test), a95814c (real ADC), 91d76cb (AWG -> ADC -> DRAM -> VGA) |
 
 Prototype-quality: polled loop (no interrupts), timing numbers are estimates, error recovery
 (ABORT + DMA reset + re-arm) untested on hardware, no user controls (all settings compile-time in
@@ -247,7 +259,7 @@ variants): skips capture/DMA, feeds synthetic records (`synth_record()`, `APP_DR
 100, `APP_DRAW_ONLY_PHASE_STEP` 3) into measure + `scope_ui_trace_update`. The periodic
 `video_print_status` line (20 ms sample, verdict) runs in both builds.
 
-## No-draw / draw-slow variants and video diagnostics (2026-12-05 17:52 UTC, built, not on HW)
+## No-draw / draw-slow variants and video diagnostics (2026-12-05 17:52 UTC; no_draw HW-run: 910 wfm/s, locked; draw_slow lost lock once per record)
 - `oscope_main_app_no_draw` (`APP_NO_DRAW=1`): same as the full app (capture, ping-pong DMA, parse,
   checks, measure, recovery, 2 s report) but `scope_ui_trace_update` is skipped (`px_changed=0`) and
   no periodic `scope_ui_panel_update`. The static screen is drawn once before `video_start()`, VDMA
@@ -317,7 +329,7 @@ Reading the narrow results:
 Limits: lock is polled over GPIO every 64 ops (lowers the rate equally everywhere) and cannot see
 single-cycle underflow pulses.
 
-## Lock-loss localisation variants (built 2026-12-05 19:38 UTC, not on HW)
+## Lock-loss localisation variants (HW-run 2026-12-05 19:44 UTC: probe and nofb lose lock inside `rasterize()`, lmb holds; root cause and fix in [video pipeline](../rtl/video_pipeline.md))
 All three are `APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U` (draw_slow) plus `APP_LOCK_PROBE=1` (so the loss is logged
 in all of them). Why: on HW draw_slow loses lock exactly once per drawn record (see [status](../status.md)) while the
 DDR stress test with the same store patterns never does; hypothesis: the per-record CPU *data* traffic in DDR
@@ -341,10 +353,9 @@ starves a VDMA line.
 - **`APP_HOT_IN_LMB`** (`..._draw_slow_lmb`): `SCOPE_HOT_DATA` = `section(".bss.lmb")` puts the span tables
   (`hot_span` 4 x 2502 B), `hot_col_flags` / `hot_row_flags` (1251 / 1001 B) of scope_ui.c, the synth `words[]`
   (2500 B) and `probe_pos` in the LMB BRAM (`scope_ui_t` now holds pointers to them; static, one instance, same in all
-  builds). Main zeroes `__lmb_bss_start..end` first (crt0 only zeroes `.bss`). LMB use: **0x3AB0 = 15,024 B of 16,384**
+  builds). Main zeroes `__lmb_bss_start..end` first (crt0 only zeroes `.bss`). LMB use at that time: **0x3AB0 = 15,024 B of 16,384** (LMB is now 64 KB with the stack in it)
   (`.lmb_bss` at 0x0, first 0x100 B kept empty so no object has address 0; 14,768 B data; 1,360 B free); nothing else
-  lives in the LMB (no code, the stock linker script maps everything to DDR). **Stack (16 KB) stays in DDR** (does
-  not fit), as do `stats`, the `scope_ui_t` struct itself (cfg, surfaces, panel shadow ~1.2 KB), `.data`/`.bss` rest and
+  lives in the LMB (no code, the stock linker script maps everything to DDR). **Stack (16 KB) stayed in DDR** in that build (did not fit the 16 KB LMB; the main app now has it in the 64 KB LMB), as do `stats`, the `scope_ui_t` struct itself (cfg, surfaces, panel shadow ~1.2 KB), `.data`/`.bss` rest and
   code: the remaining DDR traffic is stack spills, those fields, instruction fetch and the fb stores.
 Run order and reading: probe (where in a record), nofb (still loses -> data traffic, not fb stores), lmb (holds lock
 while probe loses -> hot data in DDR is the cause; fix = hot data/stack in LMB or a write-back D-cache with the fb

@@ -32,7 +32,7 @@
 #define WT_N            4096
 #define WT_PEAK         32767                /* table peak (Q15) */
 #define GAIN_FULL       8190                 /* +-2047 codes: +-3.298 V, no clipping */
-#define OFFSET_0V       2048                 /* 0 V at AOUT with the VCC reference */
+#define OFFSET_0V       2063                 /* 0 V at AOUT: board-calibrated 2026-12-05 (nominal 2048, +15 codes ~ +24 mV) */
 #define SRC_DDS         1
 #define FRAME_CYCLES    51                   /* (2*24+1)*HALF_PERIOD 1 + CS_GAP 2 (reset values) */
 

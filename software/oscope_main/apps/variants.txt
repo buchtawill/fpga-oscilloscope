@@ -8,3 +8,5 @@ oscope_main_app_ddr_stress  oscope_main_app  APP_DDR_STRESS=1
 oscope_main_app_draw_slow_probe  oscope_main_app  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1
 oscope_main_app_draw_slow_nofb  oscope_main_app  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_NO_FB_WRITES=1
 oscope_main_app_draw_slow_lmb  oscope_main_app  APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U APP_LOCK_PROBE=1 APP_HOT_IN_LMB=1
+oscope_adc_zero_avg  oscope_main_app  APP_ADC_ZERO=1 APP_ZERO_AVG=1 APP_AFE_RANGE=2
+oscope_adc_noise  oscope_main_app  APP_ADC_ZERO=1 APP_ZERO_NOISE=1 APP_AFE_RANGE=4

@@ -6,6 +6,8 @@
  *   measure, draw) -> framebuffer -> VDMA -> 1080p60 VGA
  *
  * Architecture, register settings, DDR map, timing budget: agents/sw/oscope_main_app.md.
+ * Variants APP_ADC_ZERO (oscope_adc_zero_avg, oscope_adc_noise): same app, forced real mode, AFE range 4, no DAC, plus
+ * zero-level statistics over every sample (zero_stats.[ch]).
  * Print format: INFO/WARN/ERROR [oscope_main_app::function] message.
  */
 #include <string.h>
@@ -27,6 +29,7 @@
 #include "measure.h"
 #include "scope_ui.h"
 #include "stress.h"
+#include "zero_stats.h"
 #if APP_DAC_SEQ
 #include "dac_seq.h"
 #endif
@@ -45,6 +48,14 @@ static scope_stats_t stats;
 #if !APP_DRAW_ONLY   /* capture/DMA path: not built in the draw-only variant */
 static capture_info_t cap_info;
 static const uintptr_t rec_buf[2] = { DDR_REC_BASE_A, DDR_REC_BASE_B };
+#endif
+
+#if APP_ADC_ZERO
+/* Window / cumulative accumulators: updated every record, so in the LMB BRAM (no DDR traffic). */
+static zero_acc_t zacc_win SCOPE_HOT_DATA;
+static zero_acc_t zacc_tot SCOPE_HOT_DATA;
+static uint32_t zhist[ZERO_HIST_BINS] SCOPE_HOT_DATA;   /* window histogram, 4 KB of LMB */
+static char zero_txt[SCOPE_ZERO_ROWS][SCOPE_PANEL_COLS + 1];   /* panel rows */
 #endif
 
 #if APP_LOCK_PROBE
@@ -173,6 +184,104 @@ static void acquisition_recover(uint32_t cur, const char *why)
 
 #endif
 
+#if APP_ADC_ZERO
+#if APP_ZERO_AVG
+#define ZERO_FRAC   5          /* averaged words: 1/32-code units */
+#define ZERO_TAG    "zero(avg1024): "
+#define ZERO_TITLE  "ZERO LEVEL (AVG 1024)"
+#define ZERO_DEC    3          /* decimals for pp / min / max (codes) */
+#else
+#define ZERO_FRAC   0
+#define ZERO_TAG    "noise: "
+#define ZERO_TITLE  "NOISE FLOOR"
+#define ZERO_DEC    0
+#endif
+static fmt_t zero_row(int i)
+{
+	fmt_t f;
+
+	fmt_init(&f, zero_txt[i], sizeof(zero_txt[i]));
+	return f;
+}
+
+/* End of a window: one UART line, panel rows, merge into the total, restart the window. */
+static void zero_window_end(uint32_t win_ms)
+{
+	char buf[400];
+	fmt_t f = zero_row(0);
+	zero_res_t w, tot;
+	const float vpc = CAL_VOLTS_PER_CODE;
+	int i;
+
+	const float zoff = APP_ZERO_APPLY_CAL ? cal_zero_offset_codes[APP_AFE_RANGE] : 0.0f;
+	float raw_tot_mean;
+
+	zero_acc_merge(&zacc_tot, &zacc_win);
+	zero_acc_result(&zacc_win, vpc, &w);
+	zero_acc_result(&zacc_tot, vpc, &tot);
+	/* Zero calibration (calib.h cal_zero_offset_codes): subtract the measured offset of this range from
+	 * mean/min/max (rms/pp unchanged). The histogram stays raw. Validation: a shorted input should now
+	 * read ~0. */
+	raw_tot_mean = tot.mean_code;
+	w.mean_code -= zoff;   w.min_code -= zoff;   w.max_code -= zoff;
+	tot.mean_code -= zoff; tot.min_code -= zoff; tot.max_code -= zoff;
+	w.mean_mv = w.mean_code * vpc * 1000.0f;
+	tot.mean_mv = tot.mean_code * vpc * 1000.0f;
+	if (w.n == 0) {
+		WARN("zero: window of %u ms has no samples (err len=%u chk=%u dma=%u tmo=%u)", win_ms,
+		     stats.err_len, stats.err_stats, stats.err_dma, stats.err_timeout);
+	} else {
+		fmt_init(&f, buf, sizeof(buf));
+		fmt_str(&f, ZERO_TAG "win ");
+		zero_fmt_result(&f, &w, 1);
+		fmt_str(&f, " | total ");
+		zero_fmt_result(&f, &tot, 0);
+		INFO("%s", fmt_cstr(&f));
+		fmt_init(&f, buf, sizeof(buf));
+		zero_fmt_hist(&f, zhist, &zacc_win);
+		INFO("%s", fmt_cstr(&f));
+		if (APP_ZERO_APPLY_CAL) {
+			fmt_init(&f, buf, sizeof(buf));
+			fmt_str(&f, ZERO_TAG "zero cal applied: range ");
+			fmt_i32(&f, APP_AFE_RANGE, 0);
+			fmt_str(&f, " offset ");
+			zero_fmt_signed(&f, zoff, 3);
+			fmt_str(&f, " codes subtracted (hist is raw); raw total mean ");
+			zero_fmt_signed(&f, raw_tot_mean, 3);
+			INFO("%s", fmt_cstr(&f));
+		}
+#if APP_ZERO_AVG
+		INFO("zero(avg1024): rms/pp/min/max are of the 1024-averaged samples (48.83 kS/s), not the raw noise floor");
+#endif
+	}
+	f = zero_row(0); fmt_str(&f, "Win mean "); zero_fmt_signed(&f, w.mean_code, 3);
+	fmt_str(&f, "c "); zero_fmt_signed(&f, w.mean_mv, 2); fmt_str(&f, "mV");
+	f = zero_row(1); fmt_str(&f, "Win rms  "); fmt_fixed(&f, w.rms_code, 2, 0); fmt_str(&f, "c ");
+	fmt_fixed(&f, w.rms_mv, 2, 0); fmt_str(&f, "mV");
+	f = zero_row(2); fmt_str(&f, "Win pp   "); fmt_fixed(&f, w.pp_code, ZERO_DEC, 0); fmt_str(&f, "c ");
+	fmt_fixed(&f, w.pp_mv, 2, 0); fmt_str(&f, "mV");
+#if APP_ZERO_AVG
+	f = zero_row(3); fmt_str(&f, "Win min "); zero_fmt_signed(&f, w.min_code, 3); fmt_str(&f, " max ");
+	zero_fmt_signed(&f, w.max_code, 3);
+	f = zero_row(4); fmt_str(&f, "(avg of 1024) nf "); zero_fmt_signed(&f, w.nf_dbfs, 1); fmt_str(&f, " dBFS");
+#else
+	f = zero_row(3); fmt_str(&f, "Win min/max "); fmt_i32(&f, (int32_t)w.min_code, 0); fmt_str(&f, " / ");
+	fmt_i32(&f, (int32_t)w.max_code, 0);
+	f = zero_row(4); fmt_str(&f, "ENOB "); fmt_fixed(&f, w.enob, 1, 0); fmt_str(&f, " nf "); zero_fmt_signed(&f, w.nf_dbfs, 1);
+	fmt_str(&f, " dBFS");
+#endif
+	f = zero_row(5); fmt_str(&f, "Win n "); fmt_u64(&f, w.n, 0); fmt_str(&f, " "); fmt_u32(&f, win_ms / 1000U, 0);
+	fmt_str(&f, " s");
+	f = zero_row(6); fmt_str(&f, "Tot mean "); zero_fmt_signed(&f, tot.mean_code, 3);
+	fmt_str(&f, "c "); zero_fmt_signed(&f, tot.mean_mv, 2); fmt_str(&f, "mV");
+	f = zero_row(7); fmt_str(&f, "Tot rms "); fmt_fixed(&f, tot.rms_code, 2, 0); fmt_str(&f, " n "); fmt_u64(&f, tot.n, 0);
+	for (i = 0; i < SCOPE_ZERO_ROWS; i++)
+		stats.zero_row[i] = zero_txt[i];
+	zero_acc_reset(&zacc_win, ZERO_FRAC);
+	memset(zhist, 0, sizeof(zhist));
+}
+#endif
+
 static void report(void)
 {
 	char buf[240];
@@ -237,7 +346,7 @@ static int process_record(uint32_t cur, uint32_t bytes, uint16_t *last_seq, int 
 {
 	static rec_t rec;
 	rec_status_t rs;
-	int ok = 1;
+	int ok = 1, data_ok = 1;
 
 	Xil_DCacheInvalidateRange((UINTPTR)rec_buf[cur], (bytes + 63U) & ~63U);
 	rs = record_parse((const uint8_t *)rec_buf[cur], bytes, &rec);
@@ -253,7 +362,7 @@ static int process_record(uint32_t cur, uint32_t bytes, uint16_t *last_seq, int 
 	}
 	if (record_check_stats(&rec) != REC_OK) {
 		stats.err_stats++;
-		ok = 0;
+		ok = data_ok = 0;
 		if (log_this_error(stats.err_stats))
 			WARN("record seq %u: trailer min/max %d/%d sum mismatch vs samples",
 			     rec.hdr.seq, rec.trl.min, rec.trl.max);
@@ -272,6 +381,11 @@ static int process_record(uint32_t cur, uint32_t bytes, uint16_t *last_seq, int 
 
 	measure_record(rec.words, rec.n, (float)APP_SAMPLE_RATE_HZ, (int)APP_TRIG_HYST_CODES,
 		       &stats.meas);
+#if APP_ADC_ZERO
+	if (data_ok)   /* one more pass over the (now cached) words: integer sums only */
+		zero_acc_add(&zacc_win, rec.words, rec.n, zhist);
+#endif
+	(void)data_ok;
 	stats.hw_min_code = (int16_t)(rec.trl.min >> 6);
 	stats.hw_max_code = (int16_t)(rec.trl.max >> 6);
 #if APP_NO_DRAW   /* zero CPU framebuffer writes after init */
@@ -336,6 +450,8 @@ int main(void)
 		.test_freq_hz = APP_TEST_FREQ_HZ,
 		.p2p_codes = APP_TEST_P2P_CODES,
 		.offset_codes = APP_TEST_OFFSET_CODES,
+		.decim_mode = APP_DECIM_MODE,
+		.avg_log2 = APP_AVG_LOG2,
 		.decim_factor = APP_DECIM_FACTOR,
 		.pre_len = APP_PRE_LEN,
 		.post_len = APP_POST_LEN,
@@ -363,6 +479,9 @@ int main(void)
 	gfx_surface_t fb, bg;
 	uint64_t t, t_panel, t_report, t_win, t_armed, t_start;
 	uint64_t tk_panel, tk_report, tk_win, tk_timeout;
+#if APP_ADC_ZERO
+	uint64_t tk_zero, t_zero;
+#endif
 #if !APP_DRAW_ONLY
 	static const struct { uint32_t pattern; const char *name; } pat_cycle[] = {
 		{ 10U, "sine" }, { 8U, "square" }, { 9U, "triangle" },
@@ -385,8 +504,24 @@ int main(void)
 	}
 #endif
 	INFO("full-datapath self test starting (7-seg %04x), CPU %u Hz", SEG_BOOT, (u32)HW_CPU_HZ);
+#if APP_ADC_ZERO
+	INFO(APP_NAME ": run mode forced REAL (g_run_mode 0x%08x ignored), AFE range %d (%s), DAC untouched, "
+	     "window %u ms", (u32)g_run_mode, APP_AFE_RANGE, CAL_RANGE->label, (u32)APP_ZERO_WINDOW_MS);
+	zero_acc_reset(&zacc_win, ZERO_FRAC);
+	zero_acc_reset(&zacc_tot, ZERO_FRAC);
+	stats.zero_title = ZERO_TITLE;
+	memset(zhist, 0, sizeof(zhist));   /* (LMB section is already zeroed above: explicit for clarity) */
+	{   /* panel placeholder until the first window ends */
+		fmt_t zf = zero_row(0);
+		fmt_str(&zf, "collecting ");
+		fmt_u32(&zf, APP_ZERO_WINDOW_MS / 1000U, 0);
+		fmt_str(&zf, " s window...");
+		stats.zero_row[0] = zero_txt[0];
+	}
+#else
 	if (!run_mode_valid())
 		WARN("unknown run mode word 0x%08x, using self_test", (u32)g_run_mode);
+#endif
 	INFO("run mode %s (g_run_mode 0x%08x)", src_adc ? "real (ADC)" : "self_test (test source)",
 	     (u32)g_run_mode);
 	systime_init();
@@ -457,6 +592,10 @@ int main(void)
 	tk_win = systime_us_to_ticks(APP_RATE_WINDOW_MS * 1000U);
 	tk_timeout = systime_us_to_ticks(APP_RECORD_TIMEOUT_US);
 	t_start = t_panel = t_report = t_win = t_armed = systime_now();
+#if APP_ADC_ZERO
+	tk_zero = systime_us_to_ticks(APP_ZERO_WINDOW_MS * 1000U);
+	t_zero = t_start;
+#endif
 #if !APP_DRAW_ONLY
 	tk_pattern = systime_us_to_ticks(APP_PATTERN_PERIOD_MS * 1000U);
 	t_pattern = t_start;
@@ -547,6 +686,12 @@ int main(void)
 			stats.src_name = pat_cycle[pat_idx].name;
 			INFO("test source -> %s (pattern %u)", pat_cycle[pat_idx].name, pat_cycle[pat_idx].pattern);
 			t_pattern = t;
+		}
+#endif
+#if APP_ADC_ZERO
+		if (t - t_zero >= tk_zero) {
+			zero_window_end(systime_ticks_to_ms(t - t_zero));
+			t_zero = t;
 		}
 #endif
 		if (t - t_win >= tk_win) {

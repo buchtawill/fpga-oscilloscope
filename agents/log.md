@@ -386,3 +386,49 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Why: user wants the low-frequency end of the AOUT->AIN sweep readable (100 Hz = 0.5 period on screen).
 - Did: decim 200 (250 kS/s), 1250 samples = 5 ms screen, auto timeout 50 ms, self_test source 1 kHz;
   dac_seq F_START/F_STOP 100 Hz / 10 kHz. Builds clean, host test passes; not on HW.
+
+## [2026-12-05 22:33 UTC] build | calibration apps: oscope_adc_zero + awg_zero_output
+- Why: user wants to measure the ADC zero offset / noise (grounded input) and trim the AOUT zero / gain with a multimeter.
+- Did: variant APP_ADC_ZERO (forced real, range 4, no DAC) with zero_stats.[ch] (window + total mean/rms/pp/ENOB/histogram, LMB accumulators, UART line + panel section); new app awg_zero_output (OFFSET.CODE DC level, UART trim keys); host test extended.
+- Findings: builds clean (0 app warnings), _end = _heap_end in DDR; not run on HW. HW averaging mode not used (raw samples needed for noise).
+
+## [2026-12-05 23:00 UTC] calibration | DAC (AOUT) 0 V code = 2063 (nominal 2048)
+- Measured by the user with awg_zero_output + Agilent 54622 averaging: code 2063 gives the closest 0 V
+  at AOUT (VCC reference, unloaded): offset +15 codes (~+24 mV at 1.611 mV/code) vs nominal.
+- Applied: OFFSET_0V 2063 in dac_awg_demo and oscope_main_app dac_seq.c; awg_zero_output starts at 2063
+  ('0' key still = 2048 nominal). RDL reset (OFFSET.CODE 2048) unchanged: board-specific, set by SW.
+
+## [2026-12-05 22:54 UTC] fix | oscope_adc_zero replaced by oscope_adc_zero_avg + oscope_adc_noise; record timeout derived
+- Why: HW showed constant record timeouts: a grounded input never triggers, so each record waited the 50 ms auto trigger (12500 samples at 250 kS/s) + pre/post against a fixed 50 ms APP_RECORD_TIMEOUT_US. Now timeout = 2 x (pre + auto + post)/rate + 20 ms for all builds, calibration apps use ~1 ms AUTO_TIMEOUT.
+- Did: `oscope_adc_zero_avg` (DECIM avg 2^10, 48.83 kS/s, zero_stats in 1/32-code units via frac_bits, 2.56 ms/div) and `oscope_adc_noise` (50 MS/s, 2.5 us/div, integer codes); capture_cfg_t decim_mode/avg_log2; host test covers the averaged accumulation. Not on HW.
+
+## [2026-12-05 23:20 UTC] calibration | ADC zero offset, range 4 (/1 x1) = -6.981 codes (-13.6 mV)
+- Measured by the user: oscope_adc_zero_avg (HW average 1024), BNC shorted, total mean -6.981 codes.
+- Recorded in calib.h `cal_zero_offset_codes[]` (record only, not applied). oscope_adc_zero_avg switched to
+  range 2 (/5 x1, 10 Vpp) to measure that range next; offsets expected to differ per range.
+
+## [2026-12-05 23:35 UTC] calibration | ADC zero offset, range 2 (/5 x1) = +30.404 codes (+297 mV at BNC)
+- User, oscope_adc_zero_avg, BNC shorted. Recorded in calib.h. At the amp input: -13.6 mV (range 4) vs
+  +59.4 mV (range 2): +73 mV across the /5 tap's 160 kohm -> ~0.46 uA ADA4899 bias current (unverified;
+  matches the errata). Predicts ~+4 codes on range 0 (/20, 47.5 kohm).
+
+## [2026-12-05 23:45 UTC] calibration | range 2 (/5 x1, 1.25 V/div) zero offset updated to +30.329 codes
+- User re-measurement (previous +30.404): calib.h uses +30.329; runs agree to ~0.08 code (~0.7 mV at BNC).
+
+## [2026-12-05 23:59 UTC] edit | zero/noise apps: noise floor in dBFS; zero cal applied
+- nf = 20 log10(rms / 362.04 codes) (full-scale sine rms = 512/sqrt(2)); ideal 10-bit = -61.96 dBFS. UART `nf=` +
+  panel. oscope_adc_zero_avg/_noise subtract cal_zero_offset_codes[range] from mean/min/max (APP_ZERO_APPLY_CAL).
+- User HW note: range 2 with the BNC floating reads ~+224 codes (vs +30.3 shorted): bias current into the
+  divider's open-input resistance; magnitude not explained by the simple ~0.46 uA model (open question).
+
+## [2026-12-06 00:05 UTC] HW result | ADC noise floor, range 4 (/1 x1), BNC shorted (logs/oscope_cal.log)
+- oscope_adc_noise, 50 MS/s raw: rms 0.48 codes (0.94 mV), pp 4 codes, ENOB 9.3, nf -57.6 dBFS (ideal 10-bit
+  -62.0 dBFS: 4.4 dB worse). Histogram ~77 % in one code (-7 raw). 2.1 M samples.
+- Zero cal validated: corrected mean -0.12 codes (-0.24 mV); raw -7.09 vs stored -6.981 (avg-mode value): 0.1 code
+  apart (avg-mode rounding vs integer codes). 115 wfm/s, tmo=0 (timeout fix works), vlock lost=0 with the stats pass.
+
+## [2026-12-05 23:30 UTC] edit | wiki sync after the 2026-12-05 HW session
+- Request: fold the day's user-run HW results (log/status bullets) into the pages and make status.md consistent.
+- Why: results had only been appended as bullets; status.md still listed the VGA lock loss and the ADC/DAC apps as open or "not on HW".
+- Did: status.md rewritten by section; video_pipeline (lock-loss root cause + LMB fix), oscope_main_app, vitis_flow (app list, LMB options, `${NOW}` placeholder fixed), analog_front_end, adc_ad9215, dac_ltc2630, errata, microblaze_system (LMB 64 KB, seven_seg now @ 0x0001_0000), dac_awg_arch, custom_ip, overview, index.
+- Findings: wiki said seven_seg @ 0x4000; system_bd.tcl has 0x0001_0000. Self-test / real-ADC / loopback validations are dated only by git commits (7640e87, a95814c, 91d76cb), no time recorded.

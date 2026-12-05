@@ -1,7 +1,7 @@
 ---
 title: ADC (AD9215)
 area: pcb
-updated: 2026-12-05 21:00 UTC
+updated: 2026-12-05 23:30 UTC
 sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRUZ-65.lbr, fpga/archive/adc_bringup/src/hdl/adc_fsm.v, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # AD9215 ADC
@@ -15,9 +15,12 @@ sources: [docs/ad9215.pdf, board/eagle/reva_artix.sch, board/eagle/lib/AD9215BRU
 - Driven differentially by the [analog front end](analog_front_end.md).
 - RTL: top ports `adc_data[9:0]` + `adc_or` into `ad9215_capture` (`adc_d`), which also drives
   `adc_clk_out` and `adc_pdwn` ([ad9215_capture](../rtl/ad9215_capture_arch.md)). (2023 RTL called it `adcVal`.)
-- Output format: both offset-binary (`(code-512)/512`) and two's-complement
-  variants exist in RTL (`adc_to_float_voltage.v` vs `*_twosComp.v`), so the data
-  format pin was likely changed during bring-up.
+- **Output format on rev A: two's complement** (HW-verified 2026-12-05 21:00 UTC: an offset-binary decode read ~-507 codes at 0 V). `ADC_CTRL.OFFSET_BIN` reset is 0 (regress 25/25) and `APP_ADC_OFFSET_BIN` 0. Both decodes exist in the 2023 RTL (`adc_to_float_voltage.v` vs `*_twosComp.v`); the format pin was changed during bring-up then too. See the MODE row below.
+
+## Measured on hardware (user, 2026-12-05)
+- **Noise floor** (`oscope_adc_noise`, range 4 /1 x1, BNC shorted, 50 MS/s raw, 2.1 M samples, `logs/oscope_cal.log`, 2026-12-06 00:05 UTC log stamp): rms **0.48 codes (0.94 mV)**, pp 4 codes, ~77 % of samples in one code, **ENOB 9.3, -57.6 dBFS** (nf = 20 log10(rms / 362.04 codes), full-scale sine rms = 512/sqrt(2); ideal 10-bit = -61.96 dBFS, so 4.4 dB worse). Includes the AFE (ADA4899, AD8132), clock jitter and layout noise: which part dominates is not known.
+- **Zero offsets** (chain, not the ADC alone): range 4 -6.981 codes, range 2 +30.329 codes, see [front end](analog_front_end.md). Zero-offset correction validated: corrected mean -0.12 codes.
+- **Clock:** 50 MS/s from `clk_wiz_adc`; above ~70-80 MS/s the capture edge needs I/O constraints and a phase shift / IDELAY ([capture arch](../rtl/ad9215_capture_arch.md)); not constrained today (fine by margin at 50 MS/s).
 
 ## Known issues
 - ADC test points too close together ([errata](errata.md)).

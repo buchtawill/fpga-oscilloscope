@@ -4,7 +4,7 @@
 # (per-range calibration of calib.h), self_test = built-in test source (2 Vpp = 512 codes).
 SRC_DIR := ../src
 CFLAGS  := -std=gnu11 -O2 -Wall -Wextra -I$(SRC_DIR)
-MODS    := gfx font8x13 fmt record measure scope_ui runmode
+MODS    := gfx font8x13 fmt record measure scope_ui runmode zero_stats
 MODES   := self_test real
 HDRS    := $(wildcard $(SRC_DIR)/*.h)
 

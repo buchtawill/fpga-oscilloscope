@@ -1,12 +1,12 @@
 ---
 title: DAC output (LTC2630 + ADA4899)
 area: pcb
-updated: 2026-12-05 20:40 UTC
+updated: 2026-12-05 23:30 UTC
 sources: [board/eagle/reva_artix.sch, board/pinout/xc7a50tftg256pkg.csv, docs/ltc2630fg_dac.pdf]
 ---
 # DAC output: LTC2630 (U5) → ADA4899 (IC600) → AOUT BNC
 
-The analog output driven by the waveform generator `dac_awg` (simulated, not yet in the BD). Architecture: [DAC AWG](../rtl/dac_awg_arch.md).
+The analog output driven by the waveform generator `dac_awg` (`dac_awg_0` in the BD @ 0x44A2_0000; **core and `dac_awg_demo` validated on hardware by the user, 2026-12-05**, as is the AOUT -> AIN loopback). Architecture: [DAC AWG](../rtl/dac_awg_arch.md).
 Not the AFE offset: the AFE has no FPGA-controlled offset ([ADC](adc_ad9215.md), [AFE](analog_front_end.md)).
 
 ## Circuit (from `board/eagle/reva_artix.sch`, checked 2026-12-05 19:34 UTC)
@@ -60,6 +60,21 @@ What this means on the board:
   limit at VCC (datasheet p. 16).
   > [!unverified] Whether the ADA4899-1 on ±4.5 V swings to ±3.3 V (its output swing vs rails is not in
   > `docs/`) (2026-12-05 20:40 UTC). The full ±3.3 V range depends on it: check its datasheet or measure.
+
+## Measured 0 V code on this board: 2063 (user, 2026-12-05 23:00 UTC)
+Measured with `awg_zero_output` and an Agilent 54622 in averaging mode (VCC reference, unloaded): **code 2063** gives the closest 0 V at AOUT, i.e. **+15 codes (~+24 mV at 1.611 mV/code) vs the nominal 2048**. Applied in `dac_awg_demo` (`OFFSET_0V`), `oscope_main_app` `dac_seq.c` and `awg_zero_output` (starts at 2063; key `0` = nominal 2048). The RDL reset (`OFFSET.CODE` 2048) is unchanged: the value is board-specific and set by software. Gain (V_h / V_l at codes 4095 / 0) not recorded yet.
+
+## Calibrating the output with a multimeter (`awg_zero_output`, HW-run 2026-12-05)
+`make run APP=awg_zero_output` ([Vitis flow](../sw/vitis_flow.md)): dac_awg left disabled, so the core holds the idle code
+`OFFSET.CODE` (VCC reference, reset default 2048) = a DC level on AOUT, nominal `V = 3.3 V * (2 code / 4096 - 1)`, 1 code = 1.611 mV.
+Open UART (115200), DMM in DC volts on the AOUT BNC, unloaded.
+1. Offset: at code 2048 read V0. The zero code is `2048 - V0 / 1.611 mV`: trim with `+ -` (1 code) and `> <` (16 codes) until the DMM reads ~0 V
+   (resolution of the DAC is 1.6 mV, so +-0.8 mV is the best possible), then `Z` stores it (`z` returns to it, `0` goes to 2048).
+2. Gain: `h` (code 4095, nominal +3.2984 V) and `l` (code 0, nominal -3.3000 V); span error = (V_h - V_l) / 6.5984 V - 1 (datasheet:
+   full-scale error up to +-0.8 %FSR, zero-scale / offset up to 5 mV; code < 26 may limit near 0 V; also the ADA4899 stage and the
+   +-3.3 V swing above are unverified).
+3. Each change prints code, nominal V and `LAST_FRAME` / `FRAME_COUNT` from the core (frame went out); the 7-seg shows the code in hex.
+The zero code is recorded above; record V_h / V_l here when measured.
 
 ## Known issues / errata
 - No reconstruction filter between the DAC and the BNC (zero-order-hold images reach the output).

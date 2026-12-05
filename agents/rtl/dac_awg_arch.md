@@ -1,14 +1,13 @@
 ---
 title: DAC arbitrary waveform generator (architecture)
 area: rtl
-updated: 2026-12-05 21:15 UTC
+updated: 2026-12-05 23:30 UTC
 sources: [fpga/shared_ip/dac_awg/, fpga/shared_ip/common/rtl/spi_master.sv, docs/ltc2630fg_dac.pdf, board/eagle/reva_artix.sch, fpga/oscope_main/src/bd/system_bd.tcl]
 ---
 # DAC AWG: `fpga/shared_ip/dac_awg`
 
-Drives the [LTC2630 output](../pcb/dac_ltc2630.md). **Status (as of 2026-12-05 21:15 UTC): unit sim passing; in the
-block design as `dac_awg_0` @ 0x44A2_0000 (exported to `system_bd.tcl`), bitstream built (WNS +0.271 ns); not run on
-hardware.** Demo app: `software/oscope_main/apps/dac_awg_demo` (written, not built yet). Verification: [dac_awg verification](dac_awg_verif.md).
+Drives the [LTC2630 output](../pcb/dac_ltc2630.md). **Status (as of 2026-12-05 23:30 UTC): unit sim passing; in the
+block design as `dac_awg_0` @ 0x44A2_0000 (exported to `system_bd.tcl`), bitstream built (WNS +0.257 ns merged main, 2026-12-05 21:33 UTC); core and `dac_awg_demo` validated on hardware by the user (2026-12-05, time not recorded); the loopback AOUT -> AIN -> VGA is validated too.** Demo app: `software/oscope_main/apps/dac_awg_demo` (HW-validated). Board 0 V code = 2063: [DAC output](../pcb/dac_ltc2630.md). Verification: [dac_awg verification](dac_awg_verif.md).
 Runs on `ui_clk` (87.504375 MHz, the AXI clock), so there is no CDC.
 
 ## Files

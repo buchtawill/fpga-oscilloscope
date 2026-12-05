@@ -37,6 +37,28 @@ static const cal_range_t cal_ranges[] = {
 };
 #define CAL_NUM_RANGES  ((int)(sizeof(cal_ranges) / sizeof(cal_ranges[0])))
 
+/*
+ * Measured zero offset per range, in ADC codes (input shorted at the BNC, raw reading = offset).
+ * Measured with oscope_adc_zero_avg (hardware average of 1024 samples, total mean over the run).
+ * NaN-free convention: 0.0f = NOT MEASURED YET. Not applied anywhere yet (record only); a correction
+ * would subtract it from every sample before measure/draw. The calibration apps report raw values.
+ *   range 4 (/1 x1, 2 Vpp):  -6.981 codes = -13.6 mV at the BNC  (2026-12-05 23:20 UTC, user, rev A board)
+ *   range 2 (/5 x1, 10 Vpp): +30.329 codes = +296 mV at the BNC  (2026-12-05 23:45 UTC, user; IN USE)
+ *                            earlier run +30.404 codes (23:35 UTC): repeatability ~0.08 code (~0.7 mV)
+ *   Interpretation (unverified): at the ADA4899 input, range 4 = -13.6 mV (chain offset, ~0 ohm source),
+ *   range 2 = +59.4 mV; the difference (+73 mV) over the /5 tap's 160 kohm source resistance suggests
+ *   ~0.46 uA of ADA4899 input bias current (known errata: bias current vs attenuator impedance).
+ *   Prediction for the /20 tap (47.5 kohm): about +8 mV at the amp = ~+4 codes on range 0.
+ */
+static const float cal_zero_offset_codes[] = {
+	0.0f,      /* 0: /20 x1  not measured */
+	0.0f,      /* 1: /20 x2  not measured */
+	30.329f,   /* 2: /5  x1  measured 2026-12-05 23:45 UTC (1.25 V/div) */
+	0.0f,      /* 3: /5  x2  not measured */
+	-6.981f,   /* 4: /1  x1  measured 2026-12-05 23:20 UTC */
+	0.0f,      /* 5: /1  x2  not measured */
+};
+
 #if APP_AFE_RANGE < 0 || APP_AFE_RANGE > 5
 #error "APP_AFE_RANGE must be 0..5 (calib.h cal_ranges)"
 #endif

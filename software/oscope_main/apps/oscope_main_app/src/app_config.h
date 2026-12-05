@@ -5,6 +5,8 @@
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
 
+#include <stdint.h>
+
 /* Build variant: APP_DRAW_ONLY=1 (make run APP=oscope_main_app_draw_only) skips ad9215_capture
  * and the DMA entirely and feeds the drawing path synthetic sine records, to isolate whether the
  * CPU's framebuffer traffic alone breaks the video (vid_out lock). Set via the build options. */
@@ -29,12 +31,44 @@
 #if APP_DDR_STRESS && (APP_DRAW_ONLY || APP_NO_DRAW)
 #error "APP_DDR_STRESS excludes APP_DRAW_ONLY and APP_NO_DRAW"
 #endif
+/* APP_ADC_ZERO=1: calibration variants (grounded input; forced REAL mode, AFE range from the variant
+ * (APP_AFE_RANGE=4), no DAC sequencer, no test pattern cycle). Every sample of every record goes into a
+ * window accumulator (zero_stats.[ch]); one UART line + panel rows per APP_ZERO_WINDOW_MS, plus a cumulative
+ * total since start. Exactly one of the two flavours:
+ *  APP_ZERO_AVG=1   (make run APP=oscope_adc_zero_avg)  zero level with hardware averaging 2^10 (48.83 kS/s,
+ *                   statistics in 1/32-code units)
+ *  APP_ZERO_NOISE=1 (make run APP=oscope_adc_noise)     noise floor, raw samples at 50 MS/s, integer codes */
+#ifndef APP_ADC_ZERO
+#define APP_ADC_ZERO 0
+#endif
+#ifndef APP_ZERO_AVG
+#define APP_ZERO_AVG 0
+#endif
+#ifndef APP_ZERO_NOISE
+#define APP_ZERO_NOISE 0
+#endif
+#if APP_ADC_ZERO && (APP_DRAW_ONLY || APP_NO_DRAW || APP_DDR_STRESS)
+#error "APP_ADC_ZERO excludes APP_DRAW_ONLY, APP_NO_DRAW and APP_DDR_STRESS"
+#endif
+#if APP_ADC_ZERO && (APP_ZERO_AVG + APP_ZERO_NOISE != 1)
+#error "APP_ADC_ZERO needs exactly one of APP_ZERO_AVG / APP_ZERO_NOISE"
+#endif
+#if !APP_ADC_ZERO && (APP_ZERO_AVG || APP_ZERO_NOISE)
+#error "APP_ZERO_AVG / APP_ZERO_NOISE need APP_ADC_ZERO=1"
+#endif
+#ifndef APP_ZERO_WINDOW_MS
+#define APP_ZERO_WINDOW_MS     5000U      /* averaging window of one "zero:" report */
+#endif
 #if APP_DDR_STRESS
 #define APP_NAME               "oscope_main_app_ddr_stress"
 #elif APP_DRAW_ONLY
 #define APP_NAME               "oscope_main_app_draw_only"
 #elif APP_NO_DRAW
 #define APP_NAME               "oscope_main_app_no_draw"
+#elif APP_ZERO_AVG
+#define APP_NAME               "oscope_adc_zero_avg"
+#elif APP_ZERO_NOISE
+#define APP_NAME               "oscope_adc_noise"
 #else
 #define APP_NAME               "oscope_main_app"
 #endif
@@ -79,7 +113,11 @@
 /* ---- analog front end (ADC source only; ranges and V/code: calib.h, derivation:
  * agents/pcb/analog_front_end.md). APP_AFE_RANGE 0 = least sensitive (+-20 V full scale). ---- */
 #ifndef APP_AFE_RANGE
+#if APP_ADC_ZERO
+#define APP_AFE_RANGE          4   /* 2 Vpp full scale (/1 x1), 1 Mohm, DC: see variants.txt */
+#else
 #define APP_AFE_RANGE          2   /* 10 Vpp full scale (/5 x1), 1.25 V/div */
+#endif
 #endif
 #ifndef APP_AFE_50OHM          /* 1 = 50 ohm termination relay closed (max ~2.5 Vrms, see doc) */
 #define APP_AFE_50OHM          0
@@ -96,7 +134,7 @@
 /* ---- DAC (AOUT) sequencer, real mode only (dac_seq.[ch]): the dac_awg_demo schedule plays on AOUT
  * while the scope captures AIN (loop AOUT to AIN with a cable). Not built into the draw-only /
  * stress variants. ---- */
-#if APP_DRAW_ONLY || APP_DDR_STRESS
+#if APP_DRAW_ONLY || APP_DDR_STRESS || APP_ADC_ZERO   /* adc_zero never touches the DAC */
 #define APP_DAC_SEQ            0
 #else
 #define APP_DAC_SEQ            1
@@ -117,7 +155,11 @@
 /* Pattern cycle (full app): sine (10) -> square 50 % (8) -> triangle (9), APP_PATTERN_PERIOD_MS each.
  * TEST_CTRL is live config: the switch takes effect immediately, mid-record (one mixed record). */
 #ifndef APP_PATTERN_CYCLE
+#if APP_ADC_ZERO
+#define APP_PATTERN_CYCLE      0U         /* forced real mode: no test source anyway */
+#else
 #define APP_PATTERN_CYCLE      1U         /* self_test mode only */
+#endif
 #endif
 #define APP_PATTERN_PERIOD_MS  2000U
 
@@ -131,6 +173,12 @@
 #define APP_ADC_OFFSET_BIN 0
 #endif
 
+/* Calibration apps: subtract calib.h cal_zero_offset_codes[range] from the reported mean/min/max
+ * (validates the zero calibration: shorted input -> ~0). 0 = report raw values (to re-measure). */
+#ifndef APP_ZERO_APPLY_CAL
+#define APP_ZERO_APPLY_CAL 1
+#endif
+
 #ifndef APP_VIDEO_DEBUG
 #if APP_DRAW_ONLY || APP_DDR_STRESS || APP_NO_DRAW
 #define APP_VIDEO_DEBUG 1
@@ -140,13 +188,36 @@
 #endif
 
 /* ---- acquisition ---- */
+/* Decimator (ad9215_capture DECIM): mode 0 = sample (last sample of every DECIM_FACTOR), 1 = average of
+ * 2^APP_AVG_LOG2 samples (DECIM_FACTOR ignored by HW; kept = 2^log2 so the rate / label math is uniform). */
+#define APP_DECIM_MODE_SAMPLE  0U
+#define APP_DECIM_MODE_AVG     1U
+#define APP_AVG_LOG2           0U         /* only used in average mode */
 #if APP_DRAW_ONLY   /* original timebase: 1.25 MS/s, 100 us/div, 1250 samples */
+#define APP_DECIM_MODE         APP_DECIM_MODE_SAMPLE
 #define APP_DECIM_FACTOR       40U        /* sample mode: 50 MS/s / 40 = 1.25 MS/s */
 #define APP_PRE_LEN            625U       /* trigger sample index (screen centre) */
 #define APP_POST_LEN           625U       /* includes the trigger sample */
 #define APP_AUTO_TIMEOUT       12500U     /* samples: 10 ms at 1.25 MS/s */
 #define APP_TIME_PER_DIV_NS    100000U    /* 100 us/div */
+#elif APP_ZERO_AVG  /* 50 MS/s / 1024 = 48.828 kS/s; 1250 samples = 25.6 ms = 2.56 ms/div (not 1-2-5, label "2560 us/div") */
+#undef  APP_AVG_LOG2
+#define APP_AVG_LOG2           10U
+#define APP_DECIM_MODE         APP_DECIM_MODE_AVG
+#define APP_DECIM_FACTOR       (1U << APP_AVG_LOG2)
+#define APP_PRE_LEN            625U
+#define APP_POST_LEN           625U
+#define APP_AUTO_TIMEOUT       49U        /* samples: ~1 ms at 48.83 kS/s; the trigger is irrelevant here */
+#define APP_TIME_PER_DIV_NS    2560000U
+#elif APP_ZERO_NOISE   /* raw 50 MS/s, 1250 samples = 25 us = 2.5 us/div */
+#define APP_DECIM_MODE         APP_DECIM_MODE_SAMPLE
+#define APP_DECIM_FACTOR       1U
+#define APP_PRE_LEN            625U
+#define APP_POST_LEN           625U
+#define APP_AUTO_TIMEOUT       50000U     /* samples: 1 ms at 50 MS/s */
+#define APP_TIME_PER_DIV_NS    2500U
 #else               /* 500 us/div, 5 ms screen: 250 kS/s, 1250 samples = 1 px/sample (AOUT -> AIN, 100 Hz-10 kHz) */
+#define APP_DECIM_MODE         APP_DECIM_MODE_SAMPLE
 #define APP_DECIM_FACTOR       200U       /* sample mode: 50 MS/s / 200 = 250 kS/s */
 #define APP_PRE_LEN            625U       /* trigger sample index (screen centre) */
 #define APP_POST_LEN           625U       /* includes the trigger sample */
@@ -166,7 +237,11 @@
 #define APP_MINOR_PER_DIV      5U
 
 /* ---- loop timing ---- */
-#define APP_RECORD_TIMEOUT_US  50000U     /* DMA completion timeout per record */
+/* DMA completion timeout per record: must exceed the worst-case record time = pre-fill + auto-trigger
+ * wait + post, else every untriggered (auto) record times out (HW 2026-12-05: oscope_adc_zero, grounded
+ * input, 50 ms auto vs 50 ms timeout -> constant timeouts). Derived: 2x worst case + 20 ms margin. */
+#define APP_RECORD_TIMEOUT_US  ((uint32_t)(2ULL * (APP_PRE_LEN + APP_AUTO_TIMEOUT + APP_POST_LEN) * \
+				 1000000ULL / APP_SAMPLE_RATE_HZ) + 20000U)
 #define APP_PANEL_PERIOD_MS    250U       /* stats panel refresh */
 #define APP_REPORT_PERIOD_MS   2000U      /* UART report line */
 #define APP_RATE_WINDOW_MS     1000U      /* wfm/s averaging window */

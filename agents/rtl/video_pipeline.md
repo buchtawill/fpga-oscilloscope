@@ -1,7 +1,7 @@
 ---
 title: Video Pipeline
 area: rtl
-updated: 2026-11-29 19:22 UTC
+updated: 2026-12-05 23:30 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, board/eagle/reva_artix.sch, software/oscope_main/apps/color_bars/src/main.c, fpga/archive/oscope_microblaze_video/src/bd/design_1/design_1.bd, fpga/archive/oscope_microblaze_video_tpg/src/bd/design_1/design_1.bd, fpga/archive/oscope_periph_test/src/hdl/]
 ---
 # Video pipeline
@@ -85,7 +85,18 @@ and v_axi4s_vid_out forces hsync/vsync low while unlocked: monitor "no signal".
   (RTL kept in `fpga/shared_ip/video_util/rtl/axis_stream_mon.v`, see [custom IP](custom_ip.md)); they
   were the tool that proved the starvation. If starvation returns with the 64-bit/burst-8 VDMA, first
   re-raise burst length / width (not the clock); re-adding the monitor: see [BD Tcl editing](bd_tcl_editing.md).
-  Hardware validation of the cleaned design: **pending (user)**.
+  Hardware validation of the cleaned design: **done**, `color_bars` locks and shows bars (user, 2026-11-30 05:08 UTC).
+
+## CPU-traffic lock loss under drawing: root cause and fix (HW, 2026-12-05)
+**Symptom (2026-11-30 .. 2026-12-05):** with the scope app drawing the trace, `v_axi4s_vid_out` lost lock (sticky `LOST_EOLLEAD` = a starved line, stream EOL late vs the VTG), the monitor showed no signal, and recovery needs 4 clean frames (~67 ms; slave mode, HYSTERESIS 12, SYNC_LOCK_THRESHOLD 4). Capture + DMA alone were fine (`no_draw`: 910 wfm/s, `vlock lost=0`). The 20 ms polled `underflow` bit cannot see single-cycle pulses: use the sticky CH1 bits of `axi_gpio_vid` (decoded by `video_print_status`, see [oscope_main_app](../sw/oscope_main_app.md)).
+
+**Root cause (HW, logs `logs/slow_{probe,nofb,lmb}.log`, 2026-12-05 19:44 UTC):** the CPU's load/store mix on its **own data in DDR** (per-record rasterize span tables ~10 KB > the 8 KB write-through D-cache, synth buffer, stack) starves one VDMA line. Framebuffer writes are not needed: `draw_slow_probe` and `draw_slow_nofb` (no fb stores at all) lost lock once per record inside `rasterize()`; `draw_slow_lmb` (span/flag tables + synth words in the LMB BRAM) held lock for 24+ records. The exact arbitration mechanism in SmartConnect/MIG is still not understood.
+
+**Fix (validated by the user 2026-12-05, git 7640e87):** LMB enlarged to **64 KB** ([MicroBlaze system](microblaze_system.md)), hot data (`.lmb_bss`) and the 16 KB stack placed there (`vitis_common.py` `lmb_bss` / `stack_in_lmb`, with the `_end = _heap_end` crt0 fix). Code and the framebuffer stay in DDR. The full app, the calibration apps and the AOUT -> AIN loopback run with `vlock lost=0`.
+
+**Disproven hypotheses (`oscope_main_app_ddr_stress`, 20 phases, up to 7.6 M stores/s):** none of these lose lock: bank conflicts (MIG is BANK_ROW_COLUMN, 32 MB per bank, CPU data and fb both in bank 0), raw CPU transaction rate (4.85 M aligned 32-bit stores/s, ~1 M column read misses/s), narrow stores (`sb`/`sh`, column order, 3-byte pixel patterns), the write pattern itself. Also not the cause: the vid_out FIFO state (full, underflow polled 0) and DMA/capture traffic.
+
+**Lesson:** keep the CPU's own hot data (and stack) out of the DDR that the VDMA scans; a bulk store test does not reproduce a data-dependent load/store mix, so bisect with the real code path (poll the lock bit per stage). Remaining ideas if it returns: write-back D-cache with the fb uncached, hardware trace layer in the video stream, double buffering.
 
 History of the investigation (kept for reference):
 - 2026-11-27 `color_bars` (SW: [Vitis flow](../sw/vitis_flow.md)): VDMA MM2S runs, SR = 0x00011000
