@@ -1,8 +1,8 @@
-// test_test_src_patterns: every TEST_CTRL.PATTERN_SELECT value 0..15, no decimation,
+// test_test_src_patterns: every TEST_CTRL.PATTERN_SELECT value 0..7 and 11..15, no decimation,
 // forced trigger, every word vs the ref model (pattern formulas, DDS phase search):
 //   0 ADC, 1 constant (CONSTANT_CODE incl. -512 / +511, OR = 0), 2 ramp, 3 saw,
 //   4 square, 5 triangle, 6 sine (TEST_AMPLITUDE, TEST_DC.OFFSET_CODES, PHASE_INC),
-//   7 PRBS-15, 8..15 reserved = ADC passthrough.
+//   7 PRBS-15, 11..15 reserved = ADC passthrough (8..10 waveform generator: test_wavegen_*).
 //   Saturation: DDS output beyond +-full scale (amplitude > 511 or offset) is
 //   clamped to 511 / -512 and sets OR; OR only on clamped words; trailer ANY_OR /
 //   OR count, IRQ_STATUS.OVR. Amplitude 0 = DC at the offset.
@@ -76,7 +76,7 @@ class test_test_src_patterns extends test_base;
         one(PAT_SINE, 4095, -2048, 0, 5, 8, 256, 1);  // extreme amplitude / offset
         one(PAT_SINE, 4095, 2047, 0, 7, 8, 256, 1);
         one(PAT_PRBS, 256, 0, 0, 41, 16, 512, 0);
-        for (int p = 8; p <= 15; p++) one(p);          // reserved = ADC
+        for (int p = 11; p <= 15; p++) one(p);         // reserved = ADC (8-10: test_wavegen_*)
         // ADC path with OFFSET_BIN = 0 (BFM still offset binary: MSB not inverted)
         e.wr(A_ADC_CTRL, 0);
         e.wait_aclk(200);

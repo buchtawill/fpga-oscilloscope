@@ -1,30 +1,27 @@
 ---
 title: Custom IP
 area: rtl
-updated: 2026-11-25
-sources: [fpga/shared_ip/, fpga/archive/ip_repo/]
+updated: 2026-11-29 18:10 UTC
+sources: [fpga/shared_ip/, fpga/oscope_main/oscope_top_project.tcl, fpga/oscope_main/src/bd/system_bd.tcl]
 ---
-# Custom IP
+# Custom IP (`fpga/shared_ip/<ip>/{rtl,verif,Makefile}`)
 
-## `fpga/shared_ip/<ip>/{rtl,verif,Makefile}` (current)
-All hand-written reusable RTL lives here; projects hold only project-specific files.
-`make sim` in an IP dir runs its `verif/` testbench with xsim.
+All hand-written reusable RTL lives here; projects hold only project-specific files. Cores used
+in the BD are **module references** (Verilog-2001 top wrapper; interface attributes on ports).
+`oscope_top_project.tcl` adds `common`, `seven_seg`, `video_util`, `adc_capture`, `afe_ctl` (`rtl/*.v|*.sv`)
+plus `ad9215_capture` (`rtl/*.v|*.sv|*.mem` and the generated `rdl/out` regblock).
 
-| IP | What | Tests |
-|---|---|---|
-| `common/rtl/axil_slave.v` | minimal AXI4-Lite slave → reg strobes | via users |
-| `adc_capture` | AD9215 → async FIFO → AXIS frames (16b) for AXI DMA; ODDR clock forward | `tb_adc_capture.sv` |
-| `afe_ctl` | relay / gain register (manual only) | none yet |
-| `seven_seg` | AXI seven-seg (from archive IP) | none |
+| IP | In `oscope_main` BD | What | Tests |
+|---|---|---|---|
+| `ad9215_capture` | `ad9215_capture_0` @ 0x44A1_0000 | AD9215 front-end controller: test source + waveform generator, decimation, trigger, BRAM ring, AXIS record readout, AFE relays/PDWN, PeakRDL regs | `make regress` 25/25; see [verification](ad9215_capture_verif.md), [architecture](ad9215_capture_arch.md) |
+| `seven_seg` | `axi_seven_seg_v1_0_0` @ 0x4000 | AXI 4-digit 7-seg: reg0[15:0] = 4 hex digits (bits 15:12 leftmost) | none |
+| `video_util` (`axis_stream_mon.v`) | **not instantiated** (removed from the BD 2026-11-29 19:22 UTC; kept for reuse) | monitor-mode AXIS tap: frame shape, starve and backpressure counters |
+| `video_util` (`vid_blank_gate.v`) | `vid_blank_gate_0` (added 2026-11-29 18:10 UTC) | combinational gate: `vid_out_color` = 0 outside `vid_active_video` (ADV7125 ~BLANK tied high) | none |
+| `common/rtl/axil_slave.v` | (via users) | minimal AXI4-Lite slave → register strobes | via users |
+| `adc_capture`, `afe_ctl` | **no** (still added as sources) | legacy, superseded by `ad9215_capture`; see [legacy IP](legacy_ip.md) | `adc_capture`: `make sim` PASS (2026-11-27) |
 
-Register maps: `fpga/oscope_main/README.md`. Module refs need Verilog-2001 tops
-(`adc_capture_wrapper.v`).
-
-> [!unverified] None of the shared_ip RTL has been compiled or simulated yet (no
-> simulator in WSL). Record the first `make sim` result here.
-
-## `fpga/archive/ip_repo/` (legacy packaged IP)
-`AD9215_stream_1_0` (M00_AXIS is still the Vivado template), `adc_ctl_1_0/2_0`,
-`axi_seven_seg_1_0`, `seven_seg_8segs_1_0`. Used only by archived projects.
+Module-reference pitfalls (see [Build flow](build_flow.md) known issues): interface params are
+cached under `oscope_main_proj.gen/.../mref/`; don't hardcode `FREQ_HZ`; `.mem` files must be
+in the project for `$readmemh`.
 
 See [Datapath](datapath.md), [MicroBlaze system](microblaze_system.md).

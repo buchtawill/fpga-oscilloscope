@@ -71,7 +71,7 @@ class test_regs_smoke extends test_base;
             check(v == v0, $sformatf("%s (read-only): %h -> %h after writing %h", ri.name, v0, v, ~v0));
         end
         // unmapped addresses read 0
-        unmapped = '{8'h4C, 8'h6C, 8'h7C, 8'h90, 8'hFC};
+        unmapped = '{8'h4C, 8'h6C, 8'h7C, 8'h98, 8'hFC};
         foreach (unmapped[k]) begin
             e.rd(unmapped[k], v);
             check(v == 0, $sformatf("unmapped 0x%02h reads %h", unmapped[k], v));

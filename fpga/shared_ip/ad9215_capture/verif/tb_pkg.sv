@@ -41,7 +41,12 @@ package tb_pkg;
     localparam int TRL_W = 12;      // trailer words
 
     localparam int PAT_ADC = 0, PAT_CONST = 1, PAT_RAMP = 2, PAT_SAW = 3, PAT_SQUARE = 4,
-                   PAT_TRI = 5, PAT_SINE = 6, PAT_PRBS = 7;
+                   PAT_TRI = 5, PAT_SINE = 6, PAT_PRBS = 7,
+                   PAT_SQD = 8, PAT_TRI2 = 9, PAT_SIN2 = 10;   // waveform generator (p2p)
+    // test-source pattern families
+    function automatic bit is_legacy_dds(input int k); return k >= PAT_SAW && k <= PAT_SINE;  endfunction
+    function automatic bit is_gen(input int k);        return k >= PAT_SQD && k <= PAT_SIN2;  endfunction
+    function automatic bit is_dds(input int k);        return is_legacy_dds(k) || is_gen(k); endfunction
     localparam int DM_SAMPLE = 0, DM_AVG = 1, DM_PEAK = 2;
     localparam int TS_LEVEL = 0, TS_EXT = 1, TS_SW = 2;
     localparam int SL_RISE = 0, SL_FALL = 1, SL_EITHER = 2;
@@ -353,6 +358,8 @@ package tb_pkg;
         rand bit [3:0]    pattern;
         rand int          phase_k;  // TEST_PHASE_INC = phase_k << GRID_LOG2
         rand int          amp, offs, cst;
+        rand int          p2p;      // TEST_P2P (patterns 8-10)
+        rand int          duty;     // TEST_DUTY.HIGH_FRACTION_Q16
 
         // Value classes are picked in pre_randomize (weighted, $urandom) and applied as
         // soft implications (a test's inline constraints win): xsim 2024.1 does not honour `dist` weights in this multi-variable
@@ -377,7 +384,7 @@ package tb_pkg;
             b_hold = pick('{4, 2, 1});          // 0, 1..64, 65..2000
             b_fac  = pick('{1, 1, 3, 2, 1});    // 0, 1, 2..8, 9..64, 65..300
             b_hyst = pick('{1, 3, 1});          // 0, 1..512, 513..4000
-            b_pat  = pick('{5, 1, 2, 4, 1, 1}); // ADC, const, ramp, DDS 3..6, PRBS, reserved 8..15
+            b_pat  = pick('{5, 1, 2, 4, 1, 1, 4}); // ADC, const, ramp, DDS 3..6, PRBS, reserved 11..15, generator 8..10
             b_amp  = pick('{4, 1});             // 0..500, 501..900
         endfunction
 
@@ -423,7 +430,12 @@ package tb_pkg;
             soft (b_pat == 2) -> pattern == PAT_RAMP;
             soft (b_pat == 3) -> pattern inside {[PAT_SAW:PAT_SINE]};
             soft (b_pat == 4) -> pattern == PAT_PRBS;
-            soft (b_pat == 5) -> pattern >= 8;
+            soft (b_pat == 5) -> pattern >= 11;
+            soft (b_pat == 6) -> pattern inside {[PAT_SQD:PAT_SIN2]};
+            p2p inside {[0:2047]};
+            soft (b_amp == 0) -> p2p <= 1000;
+            soft (b_amp == 1) -> p2p > 1000;
+            duty inside {[0:70000]};
             phase_k inside {[1:300]};
             amp inside {[0:900]};
             soft (b_amp == 0) -> amp <= 500;
@@ -433,8 +445,8 @@ package tb_pkg;
             // keep the alignment search of the ref model cheap
             (pattern == PAT_PRBS) -> (decim_mode != DM_AVG || avg_log2 <= 2);
             (pattern == PAT_PRBS && decim_mode == DM_PEAK) -> decim_factor <= 8;
-            (pattern inside {[3:6]} && decim_mode == DM_AVG) -> avg_log2 <= 6;
-            (pattern inside {[3:6]} && decim_mode == DM_PEAK) -> decim_factor <= 16;
+            (pattern inside {[3:6], [8:10]} && decim_mode == DM_AVG) -> avg_log2 <= 6;
+            (pattern inside {[3:6], [8:10]} && decim_mode == DM_PEAK) -> decim_factor <= 16;
         }
 
         // full-rate samples per decimated word
@@ -467,7 +479,7 @@ package tb_pkg;
 
         function longint inc();     return longint'(phase_k) << GRID_LOG2; endfunction
         function int kind();
-            return (pattern >= 8) ? PAT_ADC : int'(pattern);
+            return (pattern >= 11) ? PAT_ADC : int'(pattern);
         endfunction
 
         function acq_cfg copy();
@@ -478,7 +490,7 @@ package tb_pkg;
             c.avg_log2 = avg_log2; c.decim_factor = decim_factor;
             c.trig_src = trig_src; c.slope = slope; c.auto_en = auto_en;
             c.level = level;   c.hyst = hyst;   c.pattern = pattern;   c.phase_k = phase_k;
-            c.amp = amp;   c.offs = offs;   c.cst = cst;
+            c.amp = amp;   c.offs = offs;   c.cst = cst;   c.p2p = p2p;   c.duty = duty;
             return c;
         endfunction
 
@@ -488,12 +500,13 @@ package tb_pkg;
             decim_mode = DM_SAMPLE;   avg_log2 = 0;   decim_factor = 0;
             trig_src = TS_SW;   slope = SL_RISE;   auto_en = 0;   level = 0;   hyst = 256;
             pattern = PAT_ADC;   phase_k = 16;   amp = 256;   offs = 0;   cst = 0;
+            p2p = 512;   duty = 32768;
         endfunction
 
         function string sprint();
-            return $sformatf("pre %0d post %0d hold %0d auto %0d/%0d dm %0d avg %0d df %0d src %0d slope %0d lvl %0d hyst %0d pat %0d k %0d amp %0d off %0d cst %0d",
+            return $sformatf("pre %0d post %0d hold %0d auto %0d/%0d dm %0d avg %0d df %0d src %0d slope %0d lvl %0d hyst %0d pat %0d k %0d amp %0d off %0d cst %0d p2p %0d duty %0d",
                 pre_len, post_len, holdoff, auto_en, auto_timeout, decim_mode, avg_log2,
-                decim_factor, trig_src, slope, level, hyst, pattern, phase_k, amp, offs, cst);
+                decim_factor, trig_src, slope, level, hyst, pattern, phase_k, amp, offs, cst, p2p, duty);
         endfunction
     endclass
 
@@ -518,6 +531,7 @@ package tb_pkg;
     class ref_model;
         adc_monitor mon;
         int         sine_tab[1024];
+        int         sine_q16[1024];    // round(65536 sin((2i+1) pi / 4096)), from $sin (independent of the .mem)
         int         prbs_tab[PRBS_PERIOD];
         longint     lat[3];         // per decim mode: (write time of a word) - ts, learned
         bit         lat_ok[3];
@@ -529,6 +543,8 @@ package tb_pkg;
             // sine pattern: value at the centre of each of 1024 phase bins (phase[31:22])
             for (int k = 0; k < 1024; k++)
                 sine_tab[k] = int'($floor(32767.0 * $sin(2.0 * 3.14159265358979323846 * (real'(k) + 0.5) / 1024.0) + 0.5));
+            for (int i = 0; i < 1024; i++)
+                sine_q16[i] = int'($floor(65536.0 * $sin(real'(2 * i + 1) * 3.14159265358979323846 / 4096.0) + 0.5));
             // PRBS-15 x^15 + x^14 + 1 from 0x7FFF, 10 steps per sample, sample = state[9:0]
             s = 15'h7FFF;
             for (int k = 0; k < PRBS_PERIOD; k++) begin
@@ -562,7 +578,39 @@ package tb_pkg;
         endfunction
 
         function bit has_or(input int kind);
-            return (kind == PAT_ADC) || (kind >= PAT_SAW && kind <= PAT_SINE);
+            return (kind == PAT_ADC) || is_dds(kind);
+        endfunction
+
+        // bit-exact model of rtl/ad9215_sine_lut.sv (Q2.16 sine of the 32-bit phase):
+        // quarter table centred on the bins, mirrored index ~i, sign from phase[31]
+        function int lut_sine(input bit [31:0] phase);
+            bit [9:0] idx;
+            idx = phase[30] ? ~phase[29:20] : phase[29:20];
+            return phase[31] ? -sine_q16[idx] : sine_q16[idx];
+        endfunction
+
+        // waveform generator (patterns 8-10): Q2.16 wave, offs + floor(p2p * w / 2^17 + 1/2), sat
+        function int gen_wave(input int kind, input bit [31:0] phase, input int duty);
+            int q;
+            case (kind)
+                PAT_SQD:  return (longint'(phase[31:16]) < longint'(duty)) ? 65536 : -65536;
+                PAT_TRI2: begin
+                    q = int'(phase[30:15]) * 2;
+                    return phase[31] ? 65536 - q : q - 65536;
+                end
+                default:  return lut_sine(phase);
+            endcase
+        endfunction
+        function void gen(input int kind, input bit [31:0] phase, input int p2p, input int duty,
+                          input int offs, output int code, output bit ovr);
+            longint prod;
+            int v;
+            prod = longint'(p2p) * longint'(gen_wave(kind, phase, duty));
+            v    = int'((prod + 64'sd65536) >>> 17) + offs;
+            ovr  = 1'b0;
+            if (v > 511)       begin v = 511;  ovr = 1'b1; end
+            else if (v < -512) begin v = -512; ovr = 1'b1; end
+            code = v;
         endfunction
 
         // full-rate sample i of candidate c
@@ -582,7 +630,8 @@ package tb_pkg;
                 end
                 default: begin
                     ph = 32'(c << GRID_LOG2) + 32'(i * x.cfg.inc());
-                    dds(x.kind, ph, x.cfg.amp, x.cfg.offs, code, ovr);
+                    if (is_gen(x.kind)) gen(x.kind, ph, x.cfg.p2p, x.cfg.duty, x.cfg.offs, code, ovr);
+                    else                dds(x.kind, ph, x.cfg.amp, x.cfg.offs, code, ovr);
                 end
             endcase
             return 1;
@@ -1009,7 +1058,7 @@ package tb_pkg;
             cp_post:  coverpoint c.post_len {
                 bins one = {1}; bins sml = {[2:16]}; bins mid = {[17:1024]}; bins big = {[1025:1048576]}; }
             cp_full:  coverpoint full { bins full_depth = {1}; }
-            cp_kind:  coverpoint kind { bins k[] = {[0:7]}; }
+            cp_kind:  coverpoint kind { bins k[] = {[0:10]}; }
             cp_abort: coverpoint aborted;
             x_mode_src:  cross cp_mode, cp_src;
             x_mode_kind: cross cp_mode, cp_kind;
@@ -1117,8 +1166,10 @@ package tb_pkg;
             wr_if(A_AUTO_TIMEOUT, c.auto_timeout);
             live_changed = 0;
             wr_chg(A_TEST_CTRL, fld(c.pattern, TEST_CTRL_PATTERN_SELECT_LSB, TEST_CTRL_PATTERN_SELECT_MASK), live_changed);
-            if (c.kind() >= PAT_SAW && c.kind() <= PAT_SINE)
+            if (is_dds(c.kind()))
                 wr_chg(A_TEST_PHASE_INC, 32'(c.inc()), live_changed);
+            wr_chg(A_TEST_P2P, fld(c.p2p, TEST_P2P_PEAK_TO_PEAK_CODES_LSB, TEST_P2P_PEAK_TO_PEAK_CODES_MASK), live_changed);
+            wr_chg(A_TEST_DUTY, fld(c.duty, TEST_DUTY_HIGH_FRACTION_Q16_LSB, TEST_DUTY_HIGH_FRACTION_Q16_MASK), live_changed);
             wr_chg(A_TEST_AMPLITUDE, fld(c.amp, TEST_AMPLITUDE_PEAK_AMPLITUDE_CODES_LSB, TEST_AMPLITUDE_PEAK_AMPLITUDE_CODES_MASK), live_changed);
             wr_chg(A_TEST_DC, fld(c.offs, TEST_DC_OFFSET_CODES_LSB, TEST_DC_OFFSET_CODES_MASK) |
                               fld(c.cst, TEST_DC_CONSTANT_CODE_LSB, TEST_DC_CONSTANT_CODE_MASK), live_changed);

@@ -194,6 +194,124 @@ class test_base;
         if (r.complete()) check_rec_regs(r);
     endtask
 
+    // ---------------------------------------------------------- waveform generator helpers
+    // code of a sample word (10-bit code in [15:6])
+    function int wcode(input bit [15:0] w); return sval(w) / 64; endfunction
+
+    // generator config (patterns 8-10), no decimation, SW trigger
+    function acq_cfg wg_cfg(input int pat, input int p2p, input int offs, input int k,
+                            input int duty = 32768, input int pre = 256, input int post = 768);
+        acq_cfg c = new_cfg(pre, post);
+        c.pattern = pat;   c.p2p = p2p;   c.offs = offs;   c.phase_k = k;   c.duty = duty;
+        return c;
+    endfunction
+
+    // configure, ARM, force after the pre-trigger fill, full bit-exact record check
+    task wg_record(input acq_cfg c, output record r, input int tmo_us = 5000);
+        info($sformatf("pattern %0d p2p %0d offs %0d k %0d duty %0d (%0d samples)",
+                       c.pattern, c.p2p, c.offs, c.phase_k, c.duty, c.pre_len + c.post_len));
+        clear_irqs();
+        arm_and_get_record(c, TE_FORCED, r, c.pre_len + 100, tmo_us);
+        if (r != null) check(r.complete() && r.smp.size() == c.pre_len + c.post_len,
+                             $sformatf("record %s", r.sprint()));
+    endtask
+
+    // ideal generator output from real math (independent of the RTL fixed point):
+    // floor(offs + p2p/2 * w + 1/2), w = sin / square / triangle of the phase
+    function real wg_ideal(input int kind, input longint ph, input int p2p, input int offs, input int duty,
+                           input bit unrounded = 0);
+        real f, w;
+        f = real'(ph & 64'hFFFF_FFFF) / 4294967296.0;     // phase in periods [0, 1)
+        case (kind)
+            PAT_SQD:  w = (f * 65536.0 < real'(duty)) ? 1.0 : -1.0;
+            PAT_TRI2: w = (f < 0.5) ? (4.0 * f - 1.0) : (3.0 - 4.0 * f);
+            default:  w = $sin(2.0 * 3.14159265358979323846 * f);
+        endcase
+        if (unrounded) return real'(offs) + real'(p2p) / 2.0 * w;
+        return $floor(real'(offs) + real'(p2p) / 2.0 * w + 0.5);
+    endfunction
+
+    // Independent check of patterns 8-10 (no decimation): some grid phase ph0 = c << GRID_LOG2
+    // must reproduce every sample within +-tol codes of the ideal (saturated) value, and
+    // >= min_exact of them exactly; OR only on rail words, and on every word whose ideal is
+    // more than one code past a rail. Square / triangle on the phase grid are exact
+    // (tol 0). Sine (table, 12 phase bits): tol 1 and, on unclamped samples, the analytic
+    // bound |code - (offs + p2p/2 sin)| <= 1/2 + p2p/2 (pi/4096 + 1/65536) (rounding +
+    // half-bin phase error + table rounding). The test phase grid sits on bin edges, so
+    // the half-bin error is always there: ~75-100 % of the samples are exact, hence 0.6.
+    // Returns the best candidate (-1: none).
+    function longint wg_real_check(input record r, input acq_cfg c, input int tol = 1,
+                                   input real min_exact = 0.6);
+        int     n, ex, code, worst, d, best_ex, best_worst;
+        longint best;
+        real    id, idc, iu, bound, du;
+        bit     ok;
+        n = r.smp.size();
+        best = -1;  best_ex = -1;  best_worst = 0;
+        bound = 0.5 + real'(c.p2p) / 2.0 * (3.14159265358979323846 / 4096.0 + 1.0 / 65536.0) + 1e-9;
+        // neighbouring grid phases may also fit within +-tol: keep the most exact one
+        for (longint cand = 0; cand < (64'sd1 << (32 - GRID_LOG2)); cand++) begin
+            ok = 1;  ex = 0;  worst = 0;
+            for (int i = 0; i < n && ok; i++) begin
+                id   = wg_ideal(c.kind(), (cand << GRID_LOG2) + longint'(i) * c.inc(), c.p2p, c.offs, c.duty);
+                idc  = (id > 511.0) ? 511.0 : (id < -512.0) ? -512.0 : id;
+                code = wcode(r.smp[i]);
+                d    = code - int'(idc);
+                if (d < 0) d = -d;
+                if (d > tol) ok = 0;
+                else begin
+                    if (d == 0) ex++;
+                    if (d > worst) worst = d;
+                    if (r.smp[i][0] && code != 511 && code != -512) ok = 0;
+                    if ((id > 512.0 || id < -513.0) && !r.smp[i][0]) ok = 0;
+                    if (c.kind() == PAT_SIN2 && !r.smp[i][0]) begin
+                        iu = wg_ideal(c.kind(), (cand << GRID_LOG2) + longint'(i) * c.inc(), c.p2p, c.offs, c.duty, 1);
+                        du = real'(code) - iu;
+                        if (du < 0.0) du = -du;
+                        if (du > bound) ok = 0;
+                    end
+                end
+            end
+            if (ok && ex > best_ex) begin best = cand; best_ex = ex; best_worst = worst; end
+        end
+        if (best < 0) begin
+            check(0, $sformatf("pattern %0d vs real model: no phase reproduces the record within +-%0d code(s) (%s)", c.pattern, tol, c.sprint()));
+            return -1;
+        end
+        check(real'(best_ex) >= min_exact * real'(n),
+              $sformatf("pattern %0d vs real model: only %0d / %0d samples exact (phase cand %0d)", c.pattern, best_ex, n, best));
+        info($sformatf("pattern %0d vs real model: %0d / %0d exact, max error %0d code(s), phase cand %0d", c.pattern, best_ex, n, best_worst, best));
+        return best;
+    endfunction
+
+    // record with an arbitrary TEST_PHASE_INC (off the GRID_LOG2 grid: the ref model's
+    // phase search can't follow, so only header / trailer are checked). Leaves the
+    // accumulator off the grid: use at the end of a test only.
+    task wg_record_inc(input acq_cfg c, input logic [31:0] inc, output record r);
+        rec_exp x;
+        info($sformatf("pattern %0d p2p %0d offs %0d inc %h (off-grid, no sample model)", c.pattern, c.p2p, c.offs, inc));
+        configure(c);
+        e.wr(A_TEST_PHASE_INC, inc);
+        e.wait_aclk(200);
+        arm(c, TE_FORCED, x);
+        x.check_samples = 0;
+        e.wait_adc(c.pre_len + 100);
+        force_trig();
+        get_record(x, r);
+    endtask
+
+    // number of OR words; all samples equal (returns 1) and the value
+    function int n_or(input record r);
+        int k = 0;
+        foreach (r.smp[i]) k += r.smp[i][0];
+        return k;
+    endfunction
+    function bit all_same(input record r, output int code);
+        code = (r.smp.size() > 0) ? wcode(r.smp[0]) : 0;
+        foreach (r.smp[i]) if (wcode(r.smp[i]) != code) return 0;
+        return 1;
+    endfunction
+
     // ADC input helpers (codes -> volts at the BFM input)
     function real code_v(input real code); return code * LSB_V; endfunction
     // sample word value of a code: the 10-bit code sits in [15:6]

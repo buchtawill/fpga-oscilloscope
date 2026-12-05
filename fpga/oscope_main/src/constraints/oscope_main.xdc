@@ -60,8 +60,10 @@ set_property PACKAGE_PIN E2 [get_ports {adc_data[2]}]
 set_property PACKAGE_PIN E1 [get_ports {adc_data[1]}]
 set_property PACKAGE_PIN F2 [get_ports {adc_data[0]}]
 set_property PACKAGE_PIN B5 [get_ports adc_or]
-# TODO: ADC sample clock pin from the schematic
-#set_property PACKAGE_PIN ?? [get_ports adc_clk_out]
+# ADC0_CLK: B4 (IO_L4P_T0_35) -> R316 24.9R -> ADC CLK. Forwarded by ODDR in ad9215_adc_if.
+set_property PACKAGE_PIN B4 [get_ports adc_clk_out]
+# ADC0_PDWN: A4 (IO_L3N_T0_DQS_AD5N_35), 15k pull-up R650 (ADC in standby unless driven low)
+set_property PACKAGE_PIN A4 [get_ports adc_pdwn]
 
 ## Analog front end relays
 set_property PACKAGE_PIN C6 [get_ports {gain_ctl[1]}]
@@ -70,3 +72,7 @@ set_property PACKAGE_PIN A7 [get_ports {k1k0[1]}]
 set_property PACKAGE_PIN C7 [get_ports {k1k0[0]}]
 set_property PACKAGE_PIN B6 [get_ports k_50ohm]
 set_property PACKAGE_PIN B7 [get_ports k_acCplBar]
+
+# Explicit per-port IOSTANDARD for bank 35: the get_iobanks lines above run before these
+# PACKAGE_PINs, so they match no ports (DRC NSTD-1 otherwise).
+set_property IOSTANDARD LVCMOS33 [get_ports {adc_data[*] adc_or adc_clk_out adc_pdwn gain_ctl[*] k1k0[*] k_50ohm k_acCplBar}]

@@ -44,6 +44,10 @@ package ad9215_capture_pkg;
     localparam logic [3:0] TEST_PAT_TRIANGLE = 4'd5;
     localparam logic [3:0] TEST_PAT_SINE     = 4'd6;
     localparam logic [3:0] TEST_PAT_PRBS     = 4'd7;
+    localparam logic [3:0] TEST_PAT_SQUARE_DUTY = 4'd8;   // waveform generator (TEST_P2P)
+    localparam logic [3:0] TEST_PAT_TRIANGLE_P2P = 4'd9;
+    localparam logic [3:0] TEST_PAT_SINE_LUT  = 4'd10;
+    localparam int SINE_LUT_LATENCY = 3;                   // ad9215_sine_lut, phase -> sine
 
     localparam int HDR_WORDS = 16;  // 32-byte record header in 16-bit AXIS words
     localparam int TRL_WORDS = 12;  // 24-byte record trailer (statistics, status)
@@ -89,6 +93,8 @@ package ad9215_capture_pkg;
         logic [11:0]        test_amplitude;
         logic signed [11:0] test_offset;
         logic signed [9:0]  test_constant;
+        logic [10:0]        test_p2p;
+        logic [16:0]        test_duty;
         logic               lowz_en;
         logic [15:0]        lowz_count;
     } live_cfg_t;

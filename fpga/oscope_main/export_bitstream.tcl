@@ -2,7 +2,7 @@
 #   vivado -mode batch -source export_bitstream.tcl
 set project_name oscope_main_proj
 set project_dir  ./$project_name
-set max_jobs 8
+set max_jobs 6
 open_project $project_dir/$project_name.xpr
 
 reset_run synth_1

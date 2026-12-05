@@ -172,18 +172,23 @@ addrmap ad9215_capture_regs {
     reg { name = "Records completed since reset"; field { sw = r; hw = w; } NUM_RECORDS[31:0]; } REC_COUNT @ 0x68;
 
     // ---- test source (adc_clk, after offset-binary conversion, before decimation) ----
-    // Output = sat10(OFFSET_CODES + PEAK_AMPLITUDE_CODES * wave) for the DDS patterns
-    // (3-6), wave in [-1, +1]; OR is set when the result saturates. Patterns 1, 2 and 7
-    // ignore amplitude / offset. Test-source OR does not fire the low-Z clamp (that
+    // Output = sat10(OFFSET_CODES + PEAK_AMPLITUDE_CODES * wave) for the legacy DDS
+    // patterns (3-6), wave in [-1, +1]. Waveform generator (8-10):
+    // sat10(OFFSET_CODES + floor(PEAK_TO_PEAK_CODES / 2 * wave + 1/2)), so square /
+    // triangle span exactly PEAK_TO_PEAK_CODES (full scale without clipping: P2P 1023,
+    // OFFSET -1). OR is set on exactly the samples that saturate. All DDS patterns share
+    // one phase accumulator: f_out = PHASE_INCREMENT * f_adc / 2^32 (resolution 11.6 mHz
+    // at 50 MHz, up to f_adc / 2 at 2^31; frequency changes are phase-continuous).
+    // Patterns 1, 2 and 7 ignore amplitude / offset. Test-source OR does not fire the low-Z clamp (that
     // counts the raw ADC OR pin). Config is live (not snapshotted at ARM).
     reg {
         name = "Test source control";
-        field { desc = "Sample source: 0 ADC passthrough, 1 constant CONSTANT_CODE, 2 ramp (+1 code per sample, wraps), 3 sawtooth, 4 square, 5 triangle, 6 sine, 7 PRBS-15 (10 new bits per sample), 8-15 reserved (= ADC passthrough). 3-6 use the DDS phase accumulator, TEST_AMPLITUDE and TEST_DC.OFFSET_CODES."; } PATTERN_SELECT[3:0] = 0;
+        field { desc = "Sample source: 0 ADC passthrough, 1 constant CONSTANT_CODE, 2 ramp (+1 code per sample, wraps), 3 sawtooth, 4 square, 5 triangle, 6 sine (ROM), 7 PRBS-15 (10 new bits per sample), 8 square with duty (TEST_DUTY), 9 triangle, 10 sine (1024-entry quarter-wave table, 12 phase bits), 11-15 reserved (= ADC passthrough). 3-6 use the DDS phase accumulator, TEST_AMPLITUDE and TEST_DC.OFFSET_CODES; 8-10 the same accumulator, TEST_P2P and TEST_DC.OFFSET_CODES."; } PATTERN_SELECT[3:0] = 0;
     } TEST_CTRL @ 0x80;
 
     reg {
         name = "Test source DDS phase increment";
-        field { desc = "Phase accumulator increment per adc_clk cycle: f_out = PHASE_INCREMENT * f_adc / 2^32 (patterns 3-6)"; } PHASE_INCREMENT[31:0] = 0;
+        field { desc = "Phase accumulator increment per adc_clk cycle: f_out = PHASE_INCREMENT * f_adc / 2^32 (patterns 3-6, 8-10); 0 = DC (phase frozen), 2^31 = f_adc / 2"; } PHASE_INCREMENT[31:0] = 0;
     } TEST_PHASE_INC @ 0x84;
 
     reg {
@@ -196,4 +201,14 @@ addrmap ad9215_capture_regs {
         field { desc = "Offset added to the DDS patterns, in ADC codes (two's complement, 12 bit)"; } OFFSET_CODES[11:0] = 0;
         field { desc = "Output code of pattern 1 (two's complement, 10 bit)"; } CONSTANT_CODE[25:16] = 0;
     } TEST_DC @ 0x8C;
+
+    reg {
+        name = "Test waveform peak-to-peak";
+        field { desc = "Peak-to-peak amplitude of patterns 8-10 in ADC codes (unsigned). Square / triangle: high = OFFSET + ceil(P2P/2), low = OFFSET - floor(P2P/2); values past -512..511 saturate and set OR"; } PEAK_TO_PEAK_CODES[10:0] = 11'd512;
+    } TEST_P2P @ 0x90;
+
+    reg {
+        name = "Test square wave duty cycle";
+        field { desc = "Pattern 8: output high while phase[31:16] < HIGH_FRACTION_Q16 (high first in each period). Duty = value / 65536: 0 always low, >= 65536 always high"; } HIGH_FRACTION_Q16[16:0] = 17'd32768;
+    } TEST_DUTY @ 0x94;
 };

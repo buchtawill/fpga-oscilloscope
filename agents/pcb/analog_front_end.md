@@ -1,7 +1,7 @@
 ---
 title: Analog Front End
 area: pcb
-updated: 2026-11-25
+updated: 2026-11-29
 sources: [board/analog-sim/Simulation/front_end.asc, board/analog-sim/Simulation/attenuator.asc, board/analog-sim/Simulation/single-to-dif.asc, board/analog-sim/Attenuator.xlsx, fpga/archive/adc_bringup/src/hdl/attenuation_mux.v]
 ---
 # Analog front end
@@ -11,9 +11,11 @@ single-ended to differential driver → [AD9215](adc_ad9215.md) differential inp
 
 ## Blocks
 - **Attenuator:** relay-switched divider, values in `board/analog-sim/Attenuator.xlsx`.
-  Relays are driven by the FPGA (`attenuation_mux.v` outputs `k1k0`, `gain[1:0]`);
-  the FPGA picks the range from the ADC code and the overrange (`OR`) bit. See
-  [ADC capture](../rtl/adc_capture.md).
+  Relays/gain are driven by the FPGA (`k1k0`, `gain_ctl[1:0]`, `k_50ohm`, `k_acCplBar` from
+  `ad9215_capture`'s `AFE` register). Software picks the range between records; the 2023
+  hardware auto-attenuation (`attenuation_mux.v`) is retired ([legacy IP](../rtl/legacy_ip.md)).
+  Optional HW low-Z clamp closes the 50 ohm relay on sustained OR. See
+  [ad9215_capture](../rtl/ad9215_capture_arch.md).
 - **Op-amp:** ADA4899-1 (`board/eagle/lib`, datasheet in sources).
 - **Single-to-diff:** AD8132 (library `AD8132ARZ.lbr`), sim `single-to-dif.asc`.
 - **Offset/level DAC:** AD7392 / LTC2630 present in libraries.

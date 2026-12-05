@@ -12,7 +12,7 @@ module ad9215_capture_wrapper #(
     parameter K_50OHM_ON = 1'b1     // k_50ohm level that engages 50 ohm (unverified)
 ) (
     (* X_INTERFACE_INFO = "xilinx.com:signal:clock:1.0 aclk CLK" *)
-    (* X_INTERFACE_PARAMETER = "ASSOCIATED_BUSIF s_axil:m_axis, ASSOCIATED_RESET aresetn, FREQ_HZ 87500000" *)
+    (* X_INTERFACE_PARAMETER = "ASSOCIATED_BUSIF s_axil:m_axis, ASSOCIATED_RESET aresetn" *)  // FREQ_HZ left to the BD (MIG ui_clk is 87.504375 MHz)
     input  wire        aclk,
     (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 aresetn RST" *)
     (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_LOW" *)
@@ -73,7 +73,7 @@ module ad9215_capture_wrapper #(
     output wire        irq,
 
     (* X_INTERFACE_INFO = "xilinx.com:signal:clock:1.0 adc_clk CLK" *)
-    (* X_INTERFACE_PARAMETER = "FREQ_HZ 50000000" *)
+    // FREQ_HZ left to the BD (propagated from the clock source)
     input  wire        adc_clk,
     input  wire [9:0]  adc_d,
     input  wire        adc_or,

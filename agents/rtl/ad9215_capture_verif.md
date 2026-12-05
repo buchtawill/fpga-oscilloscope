@@ -1,13 +1,14 @@
 ---
 title: ad9215_capture verification plan
 area: rtl
-updated: 2026-11-26
+updated: 2026-11-27
 sources: [fpga/shared_ip/ad9215_capture/, fpga/shared_ip/ad9215_capture/verif/ad9215_bfm.sv, fpga/shared_ip/ad9215_capture/rdl/ad9215_capture.rdl]
 ---
 # ad9215_capture verification
 
-**Status (2026-11-27):** testbench implemented, `make regress` 20/20 PASS (BFM self-test + 19
-runs, ~40 s with JOBS=8). 11/11 injected RTL mutations caught. No DUT bugs found.
+**Status (2026-11-27):** testbench implemented, `make regress` 25/25 PASS (BFM self-test + 24
+runs incl. the 5 waveform generator tests, ~2.5 min with JOBS=8). 11/11 injected RTL mutations
+caught (+5/6 for the generator, see below). No DUT bugs found.
 
 ## Decisions
 - xsim + plain SystemVerilog classes (no UVM, no cocotb: xsim ships with Vivado; XPM CDC and
@@ -30,9 +31,40 @@ runs, ~40 s with JOBS=8). 11/11 injected RTL mutations caught. No DUT bugs found
 ## Tests
 regs_smoke, ramp_record, trigger_level, trigger_ext, trigger_auto, decim_sample, decim_avg,
 decim_peak, test_src_patterns, continuous, abort, errors, afe_settle_wake, lowz_clamp, irq,
+wavegen_e2e, wavegen_square, wavegen_triangle, wavegen_sine, wavegen_switch,
 backpressure_soak (40 random cfgs, TREADY 15-70 % + stall bursts). Every record gets the full
 check: header, every sample, trigger index, trailer vs payload, TLAST, REC_*.
 Coverage (cfg covergroup): soak 76-79 %; gaps (ext source, full depth, abort) covered by directed tests.
+
+## Waveform generator tests (patterns 8-10, 2026-11-27)
+Ref model: bit-exact integer model of square/triangle/table sine in `ref_model.gen` (sine
+table rebuilt in the TB with `$sin`, independent of the .mem, so it checks the file); the DDS phase
+search and every random test (soak) then cover 8-10. Independent checks on top, from real math:
+- `test_wavegen_e2e`: registers -> ARM -> AXIS record; square: period from edges, duty,
+  high/low = offset +- p2p/2; triangle: period, min/max, slope; sine: fit phase, every sample
+  within +-1 code of `floor(offset + p2p/2 sin(2 pi (ph0 + i inc)/2^32) + 1/2)` and within
+  the analytic table bound `|code - (offset + p2p/2 sin)| <= 1/2 + p2p/2 (pi/4096 + 1/65536)`;
+  >= 60 % exact (grid phases sit on bin edges, so the half-bin error is always present:
+  measured 75-100 % exact).
+- `test_wavegen_square` / `_triangle` / `_sine`: inc 0 / 1 / 2^31, duty 0 / 1 / 65535 / 65536 /
+  0x1FFFF, p2p 0 / 1 / 1023 (offset -1, no OR) / 2047 (OR both rails), offset +-2047 (all OR).
+- `test_wavegen_switch`: mid-record P2P change and 8<->10 switch (record = prefix of config A +
+  suffix of config B at one common phase, exactly one switch point); mid-record PHASE_INC
+  change is phase-continuous (prefix inc A, suffix inc B from the switch phase); pattern and
+  frequency changes between records without re-arm.
+- `test_test_src_patterns`: reserved range is now 11-15; `test_regs_smoke` unmapped probe
+  0x90 -> 0x98.
+- Off-grid TEST_PHASE_INC (inc 1, 2^32 - 1) uses `wg_record_inc` (header/trailer only, phase
+  leaves the grid for the rest of the run, so it is the last step of a test).
+- Helpers in `tests/test_base.sv`: `wg_cfg`, `wg_record`, `wg_record_inc`, `wg_ideal`,
+  `wg_real_check` (picks the most-exact grid phase: neighbours also fit within +-1).
+- Results (table sine): all 5 PASS; real-math max error 1 code. Mutations: phase delay off by
+  one, no quadrant mirror, table entry +2000, short .mem (sim `$error`), duty `<=`,
+  saturation OR dropped: all caught; a table entry +1 LSB (Q16) is below the 10-bit output
+  resolution, so no test can see it. (CORDIC version, retired: same tests, 5/6 caught.)
+- The .mem is copied into each `build/run/<test>` dir by `make test` (`$readmemh` is relative
+  to the xsim cwd).
+- The soak (`acq_cfg`) now also draws patterns 8-10 (p2p, duty random); cp_kind bins 0-10.
 
 ## xsim 2024.1 bugs hit (workarounds in tb_pkg.sv)
 - `q--` on a `longint` class member truncates to 32 bits; use `-= 1`.

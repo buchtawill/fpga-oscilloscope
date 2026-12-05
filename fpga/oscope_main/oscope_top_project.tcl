@@ -213,9 +213,17 @@ if {[string equal [get_filesets -quiet sources_1] ""]} {
 # Shared RTL first: block-design module references (axi_seven_seg_v1_0, ...) need it.
 set shared [file normalize $origin_dir/../shared_ip]
 set rtl {}
-foreach ip {common seven_seg adc_capture afe_ctl} {
+foreach ip {common seven_seg video_util adc_capture afe_ctl} {
   set rtl [concat $rtl [glob -nocomplain $shared/$ip/rtl/*.v $shared/$ip/rtl/*.sv]]
 }
+# ad9215_capture: RTL + PeakRDL regblock (rdl/out is a build product; the Makefile runs `make regs` first)
+set rdl_out $shared/ad9215_capture/rdl/out
+foreach f [list $rdl_out/ad9215_capture_regs_pkg.sv $rdl_out/ad9215_capture_regs.sv] {
+  if {![file exists $f]} { error "$f missing: run `make -C ../shared_ip/ad9215_capture regs`" }
+  lappend rtl $f
+}
+# *.mem: sine table for ad9215_sine_lut ($readmemh); without it the ROM synthesizes to zeros
+set rtl [concat $rtl [glob $shared/ad9215_capture/rtl/*.v $shared/ad9215_capture/rtl/*.sv $shared/ad9215_capture/rtl/*.mem]]
 add_files -norecurse -fileset [get_filesets sources_1] $rtl
 update_compile_order -fileset sources_1
 

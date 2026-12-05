@@ -4,11 +4,12 @@ Catalog of every page. Agents: read this first, then drill into pages. Update on
 every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](log.md).
 
 ## Overview
-- [System overview](overview.md): what the scope is, block diagram, where everything lives
+- [Status](status.md): **start here**: what works on hardware, open issues, next steps, pending decisions
+- [System overview](overview.md): what the scope is, parts, repo map
 
 ## PCB (`pcb/`)
 - [Analog front end](pcb/analog_front_end.md): input attenuation relays, op-amp, single-to-differential, ADC drive
-- [ADC (AD9215)](pcb/adc_ad9215.md): 10-bit 65 MSPS ADC, interface to the FPGA
+- [ADC (AD9215)](pcb/adc_ad9215.md): AD9215BRUZ-105 (10-bit, up to 105 MSPS), interface to the FPGA
 - [Board stackup](pcb/board_stackup.md): 8-layer stackup, impedance control, fab
 - [DDR3 layout](pcb/ddr3_layout.md): MT41J128M16 x16, banks, MIG settings
 - [Power](pcb/power.md): ADP5052 PMIC, LDOs, DDR termination
@@ -16,11 +17,16 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 - [Errata & lessons learned](pcb/errata.md): rev A issues and fixes for rev B
 
 ## RTL (`rtl/`)
-- [Datapath](rtl/datapath.md): end-to-end sample path ADC → FPGA → memory → display
-- [ADC capture & math](rtl/adc_capture.md): `adc_bringup` modules, float conversion, auto-attenuation
-- [MicroBlaze system](rtl/microblaze_system.md): block design, MIG, AXI, peripherals
-- [Video pipeline](rtl/video_pipeline.md): VTC, TPG, VDMA, AXI4-Stream to video out
-- [Custom IP](rtl/custom_ip.md): `fpga/shared_ip` cores (adc_capture, afe_ctl, axil_slave) + legacy ip_repo
-- [ad9215_capture architecture](rtl/ad9215_capture_arch.md): datapath, HW/SW split, ring FSM, record header, register map, open questions (draft)
+- [Datapath](rtl/datapath.md): end-to-end sample path ADC → ad9215_capture → DMA → DDR3 → display, clocks, history
+- [MicroBlaze system](rtl/microblaze_system.md): oscope_main BD cells + address map, interrupts, utilization, DMA notes
+- [Video pipeline](rtl/video_pipeline.md): VDMA, fixed 1080p VTC, vid_out, ADV7125 DAC wiring, VGA bring-up status
+- [Custom IP](rtl/custom_ip.md): current `fpga/shared_ip` cores, what's in the BD, module-ref pitfalls
+- [Legacy IP](rtl/legacy_ip.md): superseded adc_capture/afe_ctl, 2023 ip_repo, adc_bringup float math (reference only)
+- [ad9215_capture architecture](rtl/ad9215_capture_arch.md): datapath, HW/SW split, ring FSM, record header, register map, waveform generator, open questions
 - [ad9215_capture verification](rtl/ad9215_capture_verif.md): xsim SV testbench, test list, how to run, xsim bugs, open items
-- [Build flow](rtl/build_flow.md): oscope_main scripts, shared_ip sims, archive
+- [Build flow](rtl/build_flow.md): oscope_main make targets, tooling (env, memory cap, logs), BD source control, Vivado known issues
+- [BD Tcl editing](rtl/bd_tcl_editing.md): worked example of a headless block-design edit script (module ref, monitor-mode AXIS tap, GPIO, interconnect, clock moves) + pitfalls
+
+## Software (`sw/`)
+- [Vitis flow](sw/vitis_flow.md): scripted oscope_main Vitis workspace, XSA handoff, color_bars + ddr_test apps, JTAG image loader (color_bar_image)
+- [oscope_self_test](sw/oscope_self_test.md): full-datapath self-test app architecture: modules, DDR map, register settings, trace drawing, timing budget

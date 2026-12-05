@@ -303,6 +303,8 @@ module ad9215_ctrl
         live_cfg.test_amplitude = hwif_out.TEST_AMPLITUDE.PEAK_AMPLITUDE_CODES.value;
         live_cfg.test_offset    = hwif_out.TEST_DC.OFFSET_CODES.value;
         live_cfg.test_constant  = hwif_out.TEST_DC.CONSTANT_CODE.value;
+        live_cfg.test_p2p       = hwif_out.TEST_P2P.PEAK_TO_PEAK_CODES.value;
+        live_cfg.test_duty      = hwif_out.TEST_DUTY.HIGH_FRACTION_Q16.value;
         live_cfg.lowz_en        = hwif_out.CTRL.OHSHIT_LOWZ_CLAMP.value;
         live_cfg.lowz_count     = hwif_out.LOWZ_CLAMP_OR_COUNT.NUM_OR_SAMPLES.value;
     end

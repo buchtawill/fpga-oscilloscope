@@ -228,3 +228,93 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
   make test/regress; rtl/ad9215_capture_verif.md rewritten
 - Findings: regress 20/20 PASS (re-run independently); 11/11 mutations caught; no DUT bugs;
   several xsim 2024.1 SV bugs (see verif page)
+
+## [2026-11-27] build | ad9215_capture + AXI DMA integrated into oscope_main BD (Linux)
+- Request: retry the BD edit on the Linux build machine (Windows Vivado crashed in open_bd_design)
+- Did: fpga/oscope_main/add_ad9215_capture.tcl (one-shot): ad9215_capture_0 module ref, axi_dma_adc
+  (S2MM, simple, 16 b, 23 b length), clk_wiz_adc MMCM 50 MHz, irq_concat -> intc, ADC/AFE ports;
+  XDC B4/A4 + bank-35 IOSTANDARD; project tcl + Makefile add the RTL/regs; system_bd.tcl exported
+- Findings: no Vivado crash on Linux. Routed WNS +0.193 / WHS +0.025, 19.5k LUT (60%), 28.5 BRAM.
+  Fixes needed: wrapper FREQ_HZ removed, PLL->MMCM (REQP-1712), explicit IOSTANDARD (NSTD-1)
+
+## [2026-11-27] build | Scripted Vitis workspace + color_bars / ddr_test apps
+- Request: Vitis project like motion_capture's create_vitis.py, color bars + full 256 MB DDR test
+- Did: software/oscope_main (Makefile, scripts/{vitis_common,create_vitis,build_app_only}.py,
+  run_app.tcl, apps/color_bars, apps/ddr_test with LMB-only lscript.ld); both ELFs build. Apps by subagent.
+- Findings: Xil_DCacheDisable is a no-op on MicroBlaze V; ddr_test switched to invalidate-before-read.
+  Not run on HW (no JTAG on this machine).
+
+## [2026-11-27] query | FT2232H USB/JTAG enumeration failure (bring-up after 2 years)
+- Why: Linux host could not enumerate the board's FT2232H (Cannot enable, then error -71)
+- Findings: bad USB cable + poor mini-B seating (user-confirmed). Schematic checks of FT1 support
+  circuitry all OK. JTAG now works; details in pcb/errata.md (Bring-up notes).
+
+## [2026-11-27] build | ad9215_capture waveform generator (square/duty, triangle, CORDIC sine)
+- Why: richer RTL test waveforms in p2p / offset / DDS terms without the ADC (bring-up, SW dev)
+- Did: patterns 8-10 in ad9215_test_src (shared phase acc + multiplier), new rtl/ad9215_cordic.sv
+  (16-stage pipelined), RDL TEST_P2P @0x90 / TEST_DUTY @0x94 (live cfg CDC); 5 tests test_wavegen_*,
+  bit-exact + real-math ref model; legacy 3-6 kept bit-exact; arch + verif pages updated
+- Findings: regress 25/25 PASS; OOC +1,040 LUT / +1,052 FF / 0 DSP, WNS adc_clk +1.026 / aclk +1.649.
+  New .sv file: existing oscope_main_proj must add it (project tcl globs rtl/*.sv on re-create).
+
+## [2026-11-27] build | ddr_test PASS on hardware
+- Why: validate the DDR3/MIG interface of the new oscope_main design
+- Findings: data bus, address bus, byte lanes, full 256 MB addr-in-addr + inverse all PASS,
+  0 errors, ~3 min. First JTAG + UART bring-up of the oscope_main bitstream.
+
+## [2026-11-27] build | ad9215_capture: CORDIC sine replaced by quarter-wave table
+- Why: user: 957 LUT / 889 FF CORDIC buys nothing at 10 bit; LUTs scarce (oscope_main 60 %), BRAM free
+- Did: rtl/ad9215_sine_lut.sv (1024 x 17 centred quarter table, 1 RAMB18, 3 clk), committed
+  rtl/ad9215_sine_lut.mem from scripts/gen_sine_lut.py; ad9215_cordic.sv deleted; delay line 3 clk;
+  OOC read_mem, Makefile copies .mem to xsim run dirs; TB table model from $sin + analytic error bound
+- Findings: regress 25/25 PASS; OOC 2,176 LUT / 3,560 FF / +1 RAMB18 (CORDIC: 3,105 / 4,421),
+  WNS +1.050 / +1.418. oscope_main project must add rtl/*.mem (not done: out of scope).
+
+## [2026-11-29 17:35 UTC] setup | RULES: status.md rule, date+time stamps, Linux build machine
+- Request: user asked for a rule to keep status.md current and for all knowledge to be time-stamped
+- Why: let future agents see project state at a glance and judge which claims may be stale
+- Did: RULES.md workflow step 5 (status.md), new "Dating knowledge" section (YYYY-MM-DD HH:MM UTC,
+  page + claim stamps, staleness check vs git), log heading format with time, repo rules refreshed
+  (Linux, system_bd.tcl, xilinx_env/vivado_limited, software/oscope_main); status.md stamped
+
+## [2026-11-29 18:55 UTC] build | VGA no-signal root-caused and fixed (VDMA memory clock)
+- Why: 1080p60 VGA showed no signal; vid_out never locked, no hsync/vsync
+- Did: debug GPIO on vid_out + AXIS stream monitor (shared_ip/video_util) + color_bars prints;
+  vid_out FIFO 1024, blank gate, VDMA burst 256/128-bit/linebuf 2048; final fix: whole VDMA on 148.5 MHz
+- Findings: VDMA MM2S moved 4 B per memory clock (523 starve cycles/line at 87.5 MHz); the 11-26
+  interconnect split caused it. HW-verified: locked, 0 starve. Details in rtl/video_pipeline.md.
+## [2026-11-29 19:28 UTC] build | BD cleanup after VGA fix: VDMA reverted, stream monitor removed
+- Request: remove debug leftovers, restore VDMA to burst 8 / 64-bit / line buffer 512 (keep 148.5 MHz clocks), keep only the vid_out status GPIO.
+- Why: bandwidth settings were not the fix and cost ~8.5 BRAM tiles; the monitor served its purpose.
+- Did: BD edit via Tcl (monitor + 2 GPIOs deleted, axi_periph NUM_MI 7, no ILAs/other debug cells found), timing.xdc false paths for mon GPIOs removed, color_bars stream_mon code removed, bitstream + bdtcl + Vitis rebuilt. Routed WNS +0.549, WHS +0.010, 19,907 LUT, 30 BRAM tiles. Not on hardware yet.
+
+## [2026-11-30 04:27 UTC] build | JTAG progressive image loader; color_bars back to plain bars
+- Request: drop the photo-in-ELF overlay; load an image into the live framebuffer over JTAG line by line instead.
+- Why: a 1.5 MB ELF per image is slow and inflexible; the VDMA scans DDR so host writes show immediately; also measures JTAG write rate.
+- Did: color_bars mailbox 0x80FF_FF00 (0 / C01BF00D ready / C01BFA11 fail); scripts/color_bar_image.py + load_image.tcl (auto probe running-hart access on Hart #0 then RISC-V target, else halt mode); run_app.tcl sourceable as library; img_to_header .bgr24 mode; Makefile run APP=color_bar_image; asset -> software/oscope_main/assets/. color_bars built; loader mock-tested only, not on HW.
+
+## [2026-11-30 04:41 UTC] build | oscope_self_test app: full datapath on a scope screen
+- Request: modular bare-metal app: capture test sine 10 kHz / 512 codes ("2 Vpp") -> axi_dma_adc -> DDR -> red trace on a graticule at 100 us/div + stats panel on VGA.
+- Why: first SW exercise of the whole capture/DMA/record path, with on-screen self-checks (seq, length, trailer stats vs samples).
+- Did: apps/oscope_self_test (video, gfx+font8x13 from public-domain misc-fixed 8x13B, fmt, capture, adc_dma, record, measure, scope_ui, main) + host test (test/); vitis_common.py APP_BUILD_OPTIONS (copy generated ad9215_capture_regs.h, -O2, stack 16 KB). Page sw/oscope_self_test.md.
+- Findings: decim /40 -> 1250 samples = 1 ms = 1 px/sample; template default is -O0 + 1 KB stack; never deref the packed PeakRDL struct on RV32 (byte accesses). Built OK, host checks pass; not on HW yet.
+
+## [2026-12-05 17:52 UTC] build | self-test no_draw / draw_slow variants + vid_out diagnostics
+- Request: isolate why vid_out loses lock (DMA traffic vs CPU drawing) and get better video diagnostics.
+- Why: draw-only already fails; the polled 20 ms `underflow` sample cannot see single-cycle pulses.
+- Did: variants no_draw (APP_NO_DRAW) and draw_slow (APP_DRAW_ONLY_RATE_HZ=2U); video.c sticky CH1 decode + lock watchdog; report shows vlock counts. All 4 variants build, 0 app warnings; host test passes; not run on HW.
+
+## [2026-12-05 18:00 UTC] build | self-test: computed plot background + packed stores
+- Request: cut CPU framebuffer DDR traffic (no_draw HW run: 910 wfm/s, locked; drawing is what breaks vid_out).
+- Why: write-through D-cache makes every store an AXI write; erase also read 3 B/px from the 6 MB bg copy (cache miss each).
+- Did: scope_ui plot_color() from per-column/row flag tables (no bg reads), gfx_put_px2 (2 stores/px), gfx_write_bytes + buffered opaque glyph cells. Host test checks plot_bg == bg surface at all plot pixels + store helpers; all 4 variants build, 0 app warnings; not on HW.
+
+## [2026-12-05 18:09 UTC] build | ddr_stress variant for vid_out lock loss
+- Request: measure which CPU DDR access pattern (bank, stride, R/W, rate) breaks 1080p lock.
+- Why: all drawing apps still lose lock; MIG is BANK_ROW_COLUMN so CPU data and the VDMA fb share bank 0.
+- Did: variant oscope_self_test_ddr_stress (APP_DDR_STRESS, src/stress.[ch], 12 phases); all 5 variants build, 0 app warnings, host test passes; not on HW. Docs: oscope_self_test, vitis_flow, status.
+
+## [2026-12-05 18:16 UTC] build | ddr_stress: narrow-store phases
+- Request: HW showed all 32-bit/read stress phases keep lock, but drawing (sb/sh stores) does not; test narrow stores.
+- Why: write-through D-cache makes each sb/sh a single-beat narrow AXI write through SmartConnect into a MIG with NARROW_BURST=0.
+- Did: stress.c now 20 phases (W8/W16 col+seq, PX3 = old 3x sb, PX2 = gfx_put_px2, BANK3 W8/W16 first; ref phase by flag); objdump shows exact sb/sh. 3 variants build, 0 app warnings, host test passes; not on HW.

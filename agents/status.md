@@ -1,0 +1,138 @@
+---
+title: Project status
+area: overview
+updated: 2026-12-05 19:22 UTC
+sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
+---
+# Project status (keep current: update whenever something is verified, breaks, or is decided)
+
+Build machine: Linux (Vivado/Vitis 2024.1 under `/tools/Xilinx`), JTAG + UART over the board's
+FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](rtl/build_flow.md),
+[Vitis flow](sw/vitis_flow.md). Overview: [System overview](overview.md).
+
+## Verified on hardware
+| What | As of | Evidence |
+|---|---|---|
+| FT2232H USB enumeration, JTAG chain (xc7a50t), MicroBlaze V debug (`Hart #0`) | 2026-11-27 22:32 UTC | [errata](pcb/errata.md) bring-up notes |
+| `oscope_main` bitstream programs over JTAG; UART output | 2026-11-27 22:35 UTC | `ddr_test` log |
+| DDR3 / MIG: data bus, address bus, byte lanes, full 256 MB x2 patterns, 0 errors | 2026-11-27 22:38 UTC | `ddr_test` RESULT PASS, ~3 min |
+| VDMA MM2S streams a 1080p frame from DDR without error | 2026-11-27 (time not recorded) | `color_bars`: MM2S SR 0x00011000 |
+| **1080p60 VGA output**: VDMA → vid_out locked, hsync/vsync, 1920x1080 frames, 0 starve; colour bars correct (24 bpp, memory B,G,R) | 2026-11-29 18:55 UTC | `color_bars` debug log; user confirmed. See [Video pipeline](rtl/video_pipeline.md) |
+| Cleanup + MDM-debug-memory hardware (VDMA burst 8 / 64-bit / LB 512 on 148.5 MHz, bitstream 04:59 UTC): `color_bars` locks and shows bars | 2026-11-30 05:08 UTC | user-confirmed |
+| Capture datapath: ad9215_capture test sine (pattern 10) → decim /40 → trigger → record → axi_dma_adc S2MM → DDR → CPU parse/checks/measure: ~100-112 wfm/s, 2.000 Vpp, 10000.0 Hz, 0 seq/len/chk/dma/timeout errors | 2026-11-30 05:05 UTC | `oscope_self_test` UART report lines (user run) |
+| `oscope_self_test_no_draw` (capture -> DMA -> DDR -> stats, zero CPU framebuffer writes): 910 wfm/s, vpp 2.000 V, f 10000.0 Hz, 0 errors, vid_out locked, `vlock lost=0`, st=0x000C0186. Capture/DMA traffic coexists with 1080p scanout; **CPU framebuffer drawing is the cause** of the lost lock | 2026-12-05 (time not recorded) | user run log |
+
+## Built, simulated or synthesized, not yet on hardware
+- `ad9215_capture` with the waveform generator (patterns 8 square+duty, 9 triangle, 10 table
+  sine): regress 25/25 (as of 2026-11-27, time not recorded), in the bitstream built
+  2026-11-27 23:45 UTC (WNS +0.190 ns, 19.6k LUT / 29 BRAM).
+  See [architecture](rtl/ad9215_capture_arch.md), [verification](rtl/ad9215_capture_verif.md).
+- AXI DMA S2MM record path, ADC clock (B4) / PDWN (A4), AFE relay outputs: in the BD, no SW yet
+  (as of 2026-11-29 17:34 UTC).
+- The board ran the 2026-11-29 18:51 UTC bitstream (VDMA on 148.5 MHz + debug hooks + waveform
+  generator; superseded by the cleanup build above) for the VGA fix; the waveform generator itself is still untested on hardware.
+
+- **Hardware cleanup build (2026-11-29 19:28 UTC), pending hardware validation by the user:** VDMA reverted to burst 8 /
+  64-bit / line buffer 512 (all clocks 148.5 MHz), stream monitor + `axi_gpio_mon0/1` removed, vid_out
+  status GPIO (`axi_gpio_vid`), FIFO 1024 and blank gate kept. Routed WNS +0.549 ns, WHS +0.010 ns, 19,907 LUT,
+  30 BRAM tiles. `color_bars` rebuilt (no stream-monitor reads). First step: `make run APP=color_bars`,
+  expect vid_out locked=1 and picture OK.
+
+- `color_bars` back to plain bars + DDR mailbox handshake (0x80FF_FF00), and the JTAG image loader
+  `make run APP=color_bar_image [IMAGE=] [SIZE=] [MODE=auto|running|halt]`: built (color_bars ELF
+  22 KB), loader logic tested offline with mocked xsdb only; **pending user HW test** (as of 2026-11-30 04:27 UTC).
+  Open: does running-hart DDR access via the MDM (C_DBG_MEM_ACCESS=1, HW rebuild in progress) work in
+  xsdb, on which target, and the JTAG write rate. See [Vitis flow](sw/vitis_flow.md) *JTAG image loader*.
+
+- `oscope_self_test` + `oscope_self_test_draw_only` (build variant, `APP_DRAW_ONLY=1`): built
+  against the 05:18 UTC XSA (VDMA burst 256 / 128-bit), 0 warnings, host test passes. Capture side
+  verified on HW (table above); **screen output fails** (open issue below). See
+  [oscope_self_test](sw/oscope_self_test.md), variants in [Vitis flow](sw/vitis_flow.md).
+
+## Open issues
+- **Self-test video: vid_out loses lock under CPU drawing and never re-locks** (as of 2026-11-30 05:31 UTC).
+  - Both `oscope_self_test` and `oscope_self_test_draw_only` (no capture/DMA, synthetic records;
+    run ending 2026-11-30 05:29 UTC): `[after VDMA start]` locked + OK; by the first periodic check (~2 s, after
+    drawing starts) `locked=0`, hsync=0 vsync=0 (monitor: no signal), and it **stays unlocked**.
+  - The vid_out FIFO is **full** (914..1027) and the 20 ms samples show `underflow=0` (one sample
+    `T`): not sustained starvation. VDMA burst 256 / 128-bit (05:18 UTC build) fixed sustained
+    starvation but not this.
+  - **Computed background + packed stores built (as of 2026-12-05 18:00 UTC), pending HW:** erase no longer
+    reads `bg` (computed from flag tables), 2 stores per trace pixel, wide stores for panel text.
+    Run `make run APP=oscope_self_test_draw_only`, then `make run APP=oscope_self_test`.
+    `oscope_self_test_draw_slow` not yet run.
+  - **HW report (user, 2026-12-05, logs not captured):** all three drawing apps (draw_only, full, draw_slow)
+    still lose lock with the computed-background / packed-store change.
+  - **Finding (2026-12-05 18:09 UTC):** the MIG address map is BANK_ROW_COLUMN (bank = (addr - 0x8000_0000) >> 25, 32 MB per
+    bank, 2 KB rows), so all CPU data (code, stack, globals) and the framebuffer (0x8100_0000) and bg copy
+    are in bank 0, the VDMA's bank: column-order trace stores open a new row almost every access.
+    **Disproven on HW (2026-12-05 18:13 UTC, `oscope_self_test_ddr_stress`, user log):** all 12 phases lost=0,
+    sticky st stayed 0x000C0186 (never left LOCK, lag 12): 4.85 M aligned 32-bit stores/s (seq and 5760 B
+    column order) in bank 3, bank 0 spare and inside the scanned framebuffer, and ~1 M column read misses/s,
+    do NOT disturb the video. That is more ops/s than old draw-only (~4.5 M). So neither bank conflicts nor
+    raw CPU transaction rate cause the drawing failures. Not covered: byte/halfword stores (`sb`/`sh`, used by
+    drawing) and the real drawing code path. Also: the "all three failed" report had no logs, so the
+    failure mode itself (lock loss vs. something else) is unconfirmed.
+  - **HW logs with diagnostics (2026-12-05 19:19 UTC, user: ~/draw_only.log, ~/draw_only_slow.log, ~/ddr_stress.log):**
+    - stress test, 20 phases incl. sb/sh/PX3/PX2 column stores into the scanned fb at up to 7.6 M stores/s: lost=0 everywhere.
+    - draw_only (53 rec/s): LOCK LOST at 740 ms on record 1, sticky `LOST_EOLLEAD` (stream EOL late vs VTG = starved line,
+      polled underflow=0 because pulses are short), then cycles FALN_EOLLEAD/EOLLAG/SOFLEAD and never re-locks.
+    - draw_slow (2 rec/s): exactly one LOCK LOST per record (every 500 ms, `LOST_EOLLEAD`), re-locks 63-76 ms later
+      (= the 4-clean-frame threshold); user saw the sine briefly between drops. VDMA SR always 0x00011000 (no VDMA error).
+    - So: the vid_out recovery works; something done once per drawn record starves one line, and the same store
+      patterns in isolation do not. Next: bisect inside the record (rasterize-only / stores of bg colour / full) and
+      poll lock per column to find where the first loss happens.
+  - **Cause: CPU framebuffer traffic alone** (confirmed 2026-12-05: no_draw stays locked) (draw-only fails too; capture/DMA not needed). Per erased
+    or drawn pixel: 3 byte reads of the bg copy (cache misses) + 3 byte writes, all single-beat DDR
+    transactions; draw-only does ~24.4k px/record, 32 ms CPU/record → only 31 rec/s.
+  - Hypothesis (unverified): one short underflow when drawing starts (between the 20 ms samples)
+    knocks vid_out out of lock, and it cannot re-align (FIFO full of mid-frame pixels while it
+    waits for SOF). The self-test status line lacks the sticky vid_out state bits (GPIO CH1) and
+    vtg_ce that would show where it is stuck.
+  - **Finding (from the Xilinx v_axi4s_vid_out 4.0 HDL, as of 2026-12-05 17:52 UTC):** vid_out is in SLAVE mode
+    (C_VTG_MASTER_SLAVE=0, HYSTERESIS 12, SYNC_LOCK_THRESHOLD 4): any misalignment while locked drops
+    straight to IDLE and re-lock needs 4 consecutive clean frames (~67 ms). The 20 ms polled
+    `underflow` sample cannot see single-cycle underflow pulses, so `underflow=0` in the earlier logs
+    does **not** rule out starvation (LALN_EOL_LEADING in the sticky status would show it).
+- `report_cdc` not reviewed for the adc_clk crossings in the full design (as of 2026-11-29 17:34 UTC).
+- ADC/AFE I/O timing unconstrained (ok at 50 MSPS by margin).
+- `K_50OHM_ON` polarity vs schematic unverified.
+
+## Next steps
+1. Self-test video (as of 2026-12-05 17:52 UTC), app-side, no HW rebuild:
+   -1. **Next (2026-12-05 18:16 UTC):** run the extended stress test (8 new narrow-store phases first, then the
+      32-bit ones; 20 phases, one cycle = 120 s): `make run APP=oscope_self_test_ddr_stress`, capture UART with
+      `screen -L -Logfile ~/ddr_stress.log /dev/ttyUSB1 115200`. Reading it: lock lost in W8/W16/PX phases but not
+      in the 32-bit ones -> narrow-write handling in the SmartConnect/MIG path (fix options: draw with aligned
+      32-bit read-modify-write, or 4-pixel/3-word packed stores; or enable narrow support / check the
+      SmartConnect config). Nothing lost -> narrow stores are fine and the cause is in the drawing code path
+      itself -> next phase would replay `scope_ui_trace_update`. See [oscope_self_test](sw/oscope_self_test.md)
+      *DDR stress variant*.
+   0. **Built, not run on HW (as of 2026-12-05 17:52 UTC):** sticky CH1 decode + new-bits in `video_print_status`,
+      lock watchdog `video_lock_poll` (`vlock lost/regained` in the report), and variants
+      `oscope_self_test_no_draw` (capture -> DDR -> stats, static screen, zero CPU fb writes) and
+      `oscope_self_test_draw_slow` (draw-only at 2 records/s: ~32 ms drawing, ~470 ms idle). Run, in order:
+      `make run APP=oscope_self_test_no_draw`, then `make run APP=oscope_self_test_draw_slow`.
+      - no_draw stays locked -> DMA/capture traffic is fine, CPU drawing is the cause. no_draw loses
+        lock -> DDR traffic itself (capture/DMA + VDMA) starves vid_out.
+      - draw_slow re-locks during the pauses (`re-locked after N ms`) -> recovery works, the problem
+        is sustained contention at high draw rate. Never re-locks -> vid_out is stuck, needs a
+        SW-controllable vid_out reset (HW change).
+      - Read `st=` / `new:`: LOST_EOLLEAD = starvation/underflow was the cause of lost lock.
+   a. Diagnostics (now implemented, see 0): add GPIO CH1 sticky vid_out states (FALN_LOCK, EOL/pixel errors) + vtg_ce/SOF to
+      `video_print_status`; a cheap lock watchdog (one GPIO read per loop pass) logging the record
+      number/time of the FIRST unlock and whether underflow was seen.
+   b. Recovery test: if unlocked > ~100 ms, reset + restart VDMA MM2S. Video returns → confirms the
+      "stuck after one glitch" theory + safety net; if not, add a SW-controllable vid_out reset
+      (GPIO output, HW change).
+   c. Reduce the cause: **built (as of 2026-12-05 18:00 UTC), pending HW**: computed plot background (no `bg`
+      reads) + 2 stores per trace pixel + wide stores for text. Run `oscope_self_test_draw_only`,
+      then `oscope_self_test`.
+   Later options: write-back D-cache + flushes; double buffering (tearing only); hardware trace
+   layer in the video stream (removes per-record CPU pixel writes entirely).
+2. Then: ADC input (pattern 0) + AFE ranges + calibration replacing `CAL_VOLTS_PER_CODE`.
+3. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
+
+## Pending decisions (owner: user, as of 2026-11-29 17:34 UTC)
+- Legacy test patterns 4-6 (redundant with 8-10; ~100 LUT).
+- Deleting `fpga/archive` and the legacy software apps (all in git; tag before deleting).
