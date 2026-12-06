@@ -39,7 +39,7 @@ pin('p_dac',1200,747,300,56,H('dac_cs_n (G1), dac_sck (G2), dac_sdi (F4)'))
 pin('p_adcd',1200,826,300,34,H('adc_data[9:0] + adc_or'))
 pin('p_adcc',1200,871,300,34,H('adc_clk_out (B4), adc_pdwn (A4)'))
 pin('p_afe',1200,916,300,34,H('gain_ctl[1:0], k1k0[1:0], k_50ohm, k_acCplBar'))
-pin('p_hv',1240,1030,220,50,H('vid_out_hsync (P14), vid_out_vsync (P15)'))
+pin('p_hv',1790,1075,190,60,H('vid_out_hsync (P14), vid_out_vsync (P15)'))
 pin('p_col',1790,1155,190,50,H('vid_out_color[23:0] (R,G,B)'))
 # clocks and resets
 d.box('clk',1540,250,420,470,H('Clocks and resets'),'teal',cont=True,fs=12)
@@ -76,7 +76,7 @@ d.edge('vdma',PA('vdma','r',1180),'vo',PA('vo','l',1180),'AXIS 24-bit',color='#8
 d.edge('vo',PA('vo','r',1180),'bg',PA('bg','l',1180),'RGB',color='#82b366')
 d.edge('bg',PA('bg','r',1180),'p_col',PA('p_col','l',1180),'',color='#82b366')
 d.edge('vo',PA('vo','t',1340),'p_hv',PA('p_hv','b',1340),'',via=[],color='#82b366') if False else None
-d.edge('vo',PA('vo','t',1350),'p_hv',PA('p_hv','b',1350),'sync',color='#82b366')
+d.edge('vo',PA('vo','t',1440),'p_hv',PA('p_hv','l',1105),'sync',via=[(1440,1105)],color='#82b366')
 d.edge('vtc',PA('vtc','t',1400),'vo',PA('vo','b',1400),'vtiming',color='#82b366')
 d.edge('vo',PA('vo','b',1240),'gv',PA('gv','r',1320),'status',via=[(1240,1320)],color='#82b366')
 for a,b in [('uart','p_uart'),('seg','p_seg'),('btn','p_btn'),('qspi','p_qspi'),('dac','p_dac')]:

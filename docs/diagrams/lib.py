@@ -69,7 +69,7 @@ class Dia:
         s.cells.append('<mxCell id="%s" value="%s" style="%s" edge="1" parent="1" source="%s" target="%s"><mxGeometry relative="1" x="%s" as="geometry">%s</mxGeometry></mxCell>'%(id,A(label),style,src,tgt,lrel,arr))
         s.edges.append(dict(fs=fs,id=id,src=src,tgt=tgt,pts=[p1]+list(via)+[p2],label=label,lrel=lrel,color=color,dashed=dashed,both=both,w=w))
     def xml(s):
-        out='<mxfile host="app.diagrams.net" agent="claude" version="24.0.0" type="device">\n  <diagram id="%s" name="%s">\n    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="%d" pageHeight="%d" math="0" shadow="0">\n      <root>\n        <mxCell id="0"/>\n        <mxCell id="1" parent="0"/>\n'%(s.name,A(s.name),s.w,s.h)
+        out='<mxfile host="app.diagrams.net" agent="claude" version="24.0.0" type="device">\n  <diagram id="%s" name="%s">\n    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="%d" pageHeight="%d" math="0" shadow="0" background="#ffffff">\n      <root>\n        <mxCell id="0"/>\n        <mxCell id="1" parent="0"/>\n'%(s.name,A(s.name),s.w,s.h)
         out+=''.join('        '+c+'\n' for c in s.cells)
         out+='      </root>\n    </mxGraphModel>\n  </diagram>\n</mxfile>\n'
         return out
