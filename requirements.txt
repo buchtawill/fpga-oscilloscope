@@ -1,0 +1,5 @@
+# Python tools for the FPGA build (install into the repo .venv: python -m venv .venv; pip install -r requirements.txt)
+peakrdl==1.5.0
+peakrdl-regblock==1.3.1
+peakrdl-cheader==1.2.0
+pillow==13.0.0   # tools/img_to_header.py (images -> C headers for the MicroBlaze apps)

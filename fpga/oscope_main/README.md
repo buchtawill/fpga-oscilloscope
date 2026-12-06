@@ -19,14 +19,19 @@ afe_ctl ◄── MicroBlaze ◄──── SmartConnect ◄────► MIG
 | `make gui` | `build.bat gui` | open in Vivado |
 | `make build` | `build.bat build` | synth + route, timing/utilization report |
 | `make bitstream` | `build.bat bitstream` | `.bit` + `.xsa` |
-| `make bdtcl` | `build.bat bdtcl` | export BD to `src/bd/system.tcl` |
+| `make bdtcl` | `build.bat bdtcl` | export BD to `src/bd/system_bd.tcl` |
 
-Shared RTL comes from `../shared_ip/<ip>/rtl` (added before the BD so module
-references resolve). Unit tests: `cd ../shared_ip/adc_capture && make sim`.
+`oscope_top_project.tcl` (a `write_project_tcl` export, edited to be repo-relative)
+creates the project: shared RTL from `../shared_ip/<ip>/rtl` first (so module references
+resolve), then the block design from `src/bd/system_bd.tcl`, then `src/constraints/*.xdc`. Unit tests: `cd ../shared_ip/adc_capture && make sim`.
 
 ## Creating the block design (one-time)
 
-`src/bd/system.tcl` doesn't exist yet. To make it:
+> **Done (2026-11-27).** `src/bd/system_bd.tcl` now includes `ad9215_capture` + AXI DMA
+> (added 2026-11-27 by a one-shot Tcl script, since deleted; see `agents/rtl/bd_tcl_editing.md`). The steps below describe the original plan; `adc_capture`
+> and `afe_ctl` were superseded by `ad9215_capture`.
+
+`src/bd/system_bd.tcl` currently holds the base design from `oscope_microblaze_video`. To make it:
 
 1. `cd ../archive && build.bat project oscope_microblaze_video` (or `make project PROJ=...`).
    Let Vivado 2024.1 upgrade the IP, then open the project.
@@ -39,8 +44,8 @@ references resolve). Unit tests: `cd ../shared_ip/adc_capture && make sim`.
    - `adc_capture/m_axis` → `axi_dma/S_AXIS_S2MM`; `axi_dma/M_AXI_S2MM` → SmartConnect,
    - `xlconcat` interrupts (vdma, dma s2mm, uart) → `axi_intc`,
    - make the ports external with the names below, then **Assign Addresses**, **Validate**.
-3. In the Tcl console: `write_bd_tcl -force <repo>/fpga/oscope_main/src/bd/system.tcl`
-4. `make proj` here. Commit `system.tcl`.
+3. In the Tcl console: `write_bd_tcl -force <repo>/fpga/oscope_main/src/bd/system_bd.tcl`
+4. `make proj` here. Commit `system_bd.tcl`.
 
 The MIG config is `src/bd/mig_b.prj` (from `oscope_microblaze_video`). MIG keeps
 `mig_a.prj`/`mig_b.prj` as alternating save slots; `XML_INPUT_FILE` picks the live one.

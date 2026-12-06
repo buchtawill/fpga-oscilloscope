@@ -1,0 +1,568 @@
+<mxfile host="app.diagrams.net" agent="claude" version="24.0.0" type="device">
+  <diagram id="p1" name="1 Datapath and clock domains">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2040" pageHeight="1520" math="0" shadow="0">
+      <root>
+        <mxCell id="p1_0" />
+        <mxCell id="p1_1" parent="p1_0" />
+        <mxCell id="p1_title" value="&lt;b&gt;ad9215_capture&lt;/b&gt; block diagram (top: ad9215_capture; BD wrapper: ad9215_capture_wrapper)&lt;br&gt;Generated 2026-12-05 18:07 UTC&lt;br&gt;source: rtl/ as of 3007c1b" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fffbe6;strokeColor=#b0a060;strokeWidth=1.5;align=left;spacing=4;verticalAlign=top;" vertex="1" parent="p1_1">
+          <mxGeometry x="20" y="20" width="520" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_legend_t" value="&lt;b&gt;Legend&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p1_1">
+          <mxGeometry x="580" y="20" width="80" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lg_dp" value="" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="580" y="45" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lgt_dp" value="Datapath" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p1_1">
+          <mxGeometry x="630" y="45" width="170" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lg_ctl" value="" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="810" y="45" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lgt_ctl" value="Control / registers" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p1_1">
+          <mxGeometry x="860" y="45" width="170" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lg_cdc" value="" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="580" y="75" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lgt_cdc" value="Clock-domain crossing" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p1_1">
+          <mxGeometry x="630" y="75" width="170" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lg_ext" value="" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="810" y="75" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lgt_ext" value="External port" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p1_1">
+          <mxGeometry x="860" y="75" width="170" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lg_edge" value="Edges: solid blue = datapath, dashed green = control / config, orange = CDC crossing" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=10;spacing=2;" vertex="1" parent="p1_1">
+          <mxGeometry x="580" y="105" width="640" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_band_adc" value="&lt;b&gt;adc_clk domain&lt;/b&gt; (adc_clk 50 MHz, up to 100 MHz, from clk_wiz outside the core; reset rst_c)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f3f8fd;strokeColor=#6c8ebf;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p1_1">
+          <mxGeometry x="240" y="130" width="1500" height="410" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_band_cdc" value="&lt;b&gt;Clock-domain crossings&lt;/b&gt; (XPM only)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fffaf2;strokeColor=#d79b00;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p1_1">
+          <mxGeometry x="240" y="550" width="1500" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_band_aclk" value="&lt;b&gt;aclk domain&lt;/b&gt; (aclk 87.5 MHz)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f5faf3;strokeColor=#82b366;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p1_1">
+          <mxGeometry x="240" y="770" width="1500" height="570" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_adc" value="&lt;b&gt;ADC inputs&lt;/b&gt;&lt;br&gt;adc_d[9:0]&lt;br&gt;adc_or&lt;br&gt;adc_clk (clocks all adc_clk logic)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="20" y="190" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_clko" value="&lt;b&gt;adc_clk_out&lt;/b&gt;&lt;br&gt;(to ADC CLK pin)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="20" y="320" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_trig" value="&lt;b&gt;trig_in&lt;/b&gt;&lt;br&gt;(async external trigger)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="20" y="495" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_clk" value="&lt;b&gt;aclk, aresetn&lt;/b&gt;&lt;br&gt;(aresetn active low, sync to aclk)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="20" y="625" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_axil" value="&lt;b&gt;s_axil_*&lt;/b&gt; (AXI4-Lite slave)&lt;br&gt;aw/w/b/ar/r channels&lt;br&gt;awaddr/araddr[7:0], wdata/rdata[31:0],&lt;br&gt;wstrb[3:0], bresp/rresp[1:0]" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="20" y="800" width="200" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_adc_if" value="&lt;b&gt;ad9215_adc_if&lt;/b&gt; (u_adc_if)&lt;br&gt;IOB flops on adc_d / adc_or;&lt;br&gt;ODDR forwards adc_clk;&lt;br&gt;offset binary to two's complement&lt;br&gt;(invert MSB when offset_bin)&lt;br&gt;latency 2 clk" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="270" y="190" width="180" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_test_src" value="&lt;b&gt;ad9215_test_src&lt;/b&gt; (u_test_src), 5 clk latency&lt;br&gt;pattern mux + shared 32-bit DDS phase:&lt;br&gt;0 ADC (11-15 too), 1 const, 2 ramp, 7 PRBS-15&lt;br&gt;3 saw, 4 square, 5 tri, 6 sine ROM (amplitude)&lt;br&gt;8 square+duty, 9 triangle, 10 sine table (p2p)&lt;br&gt;out = sat10(offset + P2P*w), OR = clipped&lt;br&gt;sub: ad9215_sine_lut (1K x 17b RAMB18)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="530" y="190" width="250" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_decim" value="&lt;b&gt;ad9215_decim&lt;/b&gt; (u_decim)&lt;br&gt;DECIM_MODE:&lt;br&gt;0 sample (last of N)&lt;br&gt;1 average (2^AVG_COUNT_LOG2, max 10)&lt;br&gt;2 peak (min, then max per N)&lt;br&gt;word = {sample[14:0], ovr}" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="860" y="190" width="190" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_trigger" value="&lt;b&gt;ad9215_trigger&lt;/b&gt; (u_trigger)&lt;br&gt;SOURCE: level / ext (rising) / SW&lt;br&gt;SLOPE: rise / fall / either&lt;br&gt;hysteresis re-arm;&lt;br&gt;level compare on Q15 word&lt;br&gt;(ovr bit masked)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1130" y="190" width="190" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_acq" value="&lt;b&gt;ad9215_acq&lt;/b&gt; (u_acq)&lt;br&gt;ring writer + acquisition FSM&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;IDLE &gt; FILL(PRE_LEN) &gt;&lt;br&gt;WAIT_FOR_TRIGGER &gt; POST(POST_LEN) &gt;&lt;br&gt;DONE&lt;/font&gt;&lt;br&gt;trigger = force | hit after HOLDOFF | auto timeout&lt;br&gt;64-bit ts counter, seq, wr_addr" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1470" y="190" width="240" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_lowz" value="&lt;b&gt;ad9215_lowz_det&lt;/b&gt; (u_lowz)&lt;br&gt;consecutive raw OR samples &amp;gt;= threshold, 32-sample cooldown, 1-clk fire pulse" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="270" y="410" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_live_q" value="&lt;b&gt;live_q&lt;/b&gt; (adc_clk register of live_cfg_t)&lt;br&gt;reset = RDL defaults (offset_bin 1, p2p 512, duty 32768, lowz count 64)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="530" y="410" width="250" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_cdc_trig" value="&lt;b&gt;u_cdc_trig&lt;/b&gt; xpm_cdc_single&lt;br&gt;trig_in async to adc_clk (3 FF)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1130" y="490" width="190" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_cdc_rst" value="&lt;b&gt;u_rst_c&lt;/b&gt;&lt;br&gt;xpm_cdc_async_rst&lt;br&gt;rst_a to rst_c (adc_clk), 4 FF" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="270" y="620" width="150" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_cdc_lowz" value="&lt;b&gt;u_cdc_lowz&lt;/b&gt;&lt;br&gt;xpm_cdc_pulse&lt;br&gt;adc_clk to aclk" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="435" y="620" width="150" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_cdc_live" value="&lt;b&gt;u_cdc_live&lt;/b&gt;&lt;br&gt;ad9215_cdc_hs&lt;br&gt;(xpm_cdc_handshake)&lt;br&gt;aclk to adc_clk, re-sent continuously" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="600" y="620" width="150" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_cdc_state" value="&lt;b&gt;u_cdc_state&lt;/b&gt;&lt;br&gt;ad9215_cdc_hs&lt;br&gt;(xpm_cdc_handshake)&lt;br&gt;adc_clk to aclk, on change" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="765" y="620" width="150" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_cdc_cmd" value="&lt;b&gt;u_cdc_cmd&lt;/b&gt;&lt;br&gt;ad9215_cdc_hs&lt;br&gt;(xpm_cdc_handshake)&lt;br&gt;aclk to adc_clk, ARM snapshot" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="930" y="620" width="150" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_cdc_evt" value="&lt;b&gt;u_cdc_evt&lt;/b&gt;&lt;br&gt;ad9215_cdc_hs&lt;br&gt;(xpm_cdc_handshake)&lt;br&gt;adc_clk to aclk, trigger + done" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1095" y="620" width="150" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_ring" value="&lt;b&gt;u_ring&lt;/b&gt; xpm_memory_sdpram&lt;br&gt;ring buffer 32K x 16 b (DEPTH_LOG2 = 15)&lt;br&gt;port A write adc_clk, port B read aclk&lt;br&gt;independent clocks, READ_LATENCY_B = 2" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1470" y="600" width="240" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_regs" value="&lt;b&gt;ad9215_capture_regs&lt;/b&gt; (u_regs)&lt;br&gt;PeakRDL AXI4-Lite regblock&lt;br&gt;(rdl/ad9215_capture.rdl)&lt;br&gt;256 B window, see page 2" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="280" y="820" width="190" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_ctrl" value="&lt;b&gt;ad9215_ctrl&lt;/b&gt; (u_ctrl): aclk control; params DEPTH_LOG2, K_50OHM_ON" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="540" y="800" width="660" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_chk" value="&lt;b&gt;Config check&lt;/b&gt;&lt;br&gt;cfg_ok: POST_LEN != 0, PRE+POST &amp;lt;= depth&lt;br&gt;decim_ok: mode != 3, PEAK factor &amp;gt;= 2, AVG_LOG2 &amp;lt;= 10" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="560" y="850" width="200" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_fsm" value="&lt;b&gt;ARM / command FSM&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;C_IDLE &gt; C_ARMED &gt; C_READOUT&lt;/font&gt;&lt;br&gt;priority ABORT &amp;gt; ARM &amp;gt; RELEASE &amp;gt; FORCE; CONTINUOUS re-arm" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="790" y="850" width="200" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_snap" value="&lt;b&gt;Snapshot + record info&lt;/b&gt;&lt;br&gt;cfg_now captured with CMD_ARM; AFE pins, decim, pre_len, n kept for header (ro_*)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1020" y="850" width="160" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_wake" value="&lt;b&gt;ADC wake timer&lt;/b&gt;&lt;br&gt;WAKE_CYCLES (700000) after PDWN low or reset: ADC_READY" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="560" y="1010" width="190" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_settle" value="&lt;b&gt;AFE settle timer&lt;/b&gt;&lt;br&gt;SETTLE_CYCLES (500000), restarted by AFE write or lowz_fire" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="790" y="1010" width="190" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_clamp" value="&lt;b&gt;Low-Z clamp override&lt;/b&gt;&lt;br&gt;lowz_fire sets ERR_STATUS.LOWZ_CLAMP; k_50ohm forced to K_50OHM_ON" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1020" y="1010" width="160" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_afe" value="&lt;b&gt;AFE / PDWN output regs&lt;/b&gt;&lt;br&gt;gain_ctl, k1k0, k_50ohm, k_acCplBar, adc_pdwn (registered); header AFE field = actual pins" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="560" y="1160" width="200" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_err" value="&lt;b&gt;Error / IRQ logic&lt;/b&gt;&lt;br&gt;ERR_STATUS: CFG, DECIM_CFG, ARM_BUSY, AFE_WRITE, LOWZ_CLAMP; IRQ_STATUS: REC_DONE, TRIG, OVR, ERR" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="790" y="1160" width="200" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_c_live" value="&lt;b&gt;live_cfg builder&lt;/b&gt;&lt;br&gt;offset_bin, test_*, lowz_en/count; REC_* debug regs, REC_COUNT" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1020" y="1160" width="160" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_readout" value="&lt;b&gt;ad9215_readout&lt;/b&gt; (u_readout)&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;R_IDLE &gt; R_HDR &gt; R_DATA &gt; R_TRL&lt;/font&gt;&lt;br&gt;one AXIS packet per record:&lt;br&gt;&lt;b&gt;32 B header&lt;/b&gt; (16 words)&lt;br&gt;+ n_samples words from start_addr (wraps)&lt;br&gt;+ &lt;b&gt;24 B trailer&lt;/b&gt; (12 words), TLAST on last&lt;br&gt;Stats (min / max / sum / OR count) tallied on accepted beats; abort still ends with trailer + TLAST" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1470" y="830" width="240" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_axis" value="&lt;b&gt;m_axis_*&lt;/b&gt; (AXI4-Stream master to AXI DMA S2MM)&lt;br&gt;m_axis_tdata[15:0], tvalid, tready, tlast" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="1780" y="900" width="230" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_afe" value="&lt;b&gt;AFE / relay outputs&lt;/b&gt;&lt;br&gt;gain_ctl[1:0], k1k0[1:0], k_50ohm, k_acCplBar" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="440" y="1390" width="230" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_pdwn" value="&lt;b&gt;adc_pdwn&lt;/b&gt;&lt;br&gt;(ADC PDWN)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="690" y="1390" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_x_irq" value="&lt;b&gt;irq&lt;/b&gt;&lt;br&gt;(level, active high)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=10;fillColor=#f5f5f5;strokeColor=#666666;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p1_1">
+          <mxGeometry x="870" y="1390" width="170" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_e_adc" value="adc_d[9:0], adc_or" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.3235;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_x_adc" target="p1_adc_if">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-24" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_clko" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=0.0000;exitY=0.9118;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_adc_if" target="p1_x_clko">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_e_code" value="code[9:0]&lt;br&gt;signed, ovr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_adc_if" target="p1_test_src">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_tst" value="tst_code[9:0]&lt;br&gt;tst_ovr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_test_src" target="p1_decim">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_dec" value="dec_valid&lt;br&gt;dec_word[15:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_decim" target="p1_trigger">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_hit" value="trig_hit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_trigger" target="p1_acq">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_byp" value="dec_valid, dec_word[15:0] to ring" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=0.7368;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.8529;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_decim" target="p1_acq">
+          <mxGeometry relative="1" as="geometry" x="-0.3" y="0">
+            <Array as="points">
+              <mxPoint x="1000" y="395" />
+              <mxPoint x="1400" y="395" />
+              <mxPoint x="1400" y="335" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_wr" value="wr_en, wr_addr[14:0],&lt;br&gt;wr_data[15:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=0.8750;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.8750;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_acq" target="p1_ring">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-85" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_cfg_d" value="cfg_c: decim_mode, decim_factor, avg_count_log2; dsp_clear" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.7083;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4211;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_acq" target="p1_decim">
+          <mxGeometry relative="1" as="geometry" x="-0.3" y="0">
+            <Array as="points">
+              <mxPoint x="1640" y="150" />
+              <mxPoint x="940" y="150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_cfg_t" value="cfg_c: trig_source, slope, level, hyst; dsp_clear" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.3333;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_acq" target="p1_trigger">
+          <mxGeometry relative="1" as="geometry" x="0.2" y="0">
+            <Array as="points">
+              <mxPoint x="1550" y="170" />
+              <mxPoint x="1225" y="170" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_live_t" value="test_pattern, phase_inc, amplitude, offset, constant, p2p, duty" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_live_q" target="p1_test_src">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="170" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_live_ob" value="offset_bin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.0000;exitY=0.2500;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.8235;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_live_q" target="p1_adc_if">
+          <mxGeometry relative="1" as="geometry" x="-0.4" y="0">
+            <Array as="points">
+              <mxPoint x="490" y="430" />
+              <mxPoint x="490" y="330" />
+            </Array>
+            <mxPoint x="-5" y="12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_live_lz" value="lowz_en,&lt;br&gt;lowz_count[15:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.0000;exitY=0.7500;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.7500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_live_q" target="p1_lowz">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_rawovr" value="raw_ovr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.3333;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_adc_if" target="p1_lowz">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="28" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_trigc" value="trig_in_c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_cdc_trig" target="p1_trigger">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="24" y="-5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_trig_in" value="trig_in (async)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.7500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_x_trig" target="p1_cdc_trig">
+          <mxGeometry relative="1" as="geometry" x="0.2" y="0">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_lowz_c" value="lowz_fire" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.7222;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_lowz" target="p1_cdc_lowz">
+          <mxGeometry relative="1" as="geometry" x="-0.45" y="0">
+            <Array as="points">
+              <mxPoint x="400" y="535" />
+              <mxPoint x="510" y="535" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_live_c" value="live_cfg_t (re-sent&lt;br&gt;continuously)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5800;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_cdc_live" target="p1_live_q">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-50" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_cmd_c" value="cmd_t: cmd[1:0], seq[3:0], acq_cfg_t" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4167;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_cdc_cmd" target="p1_acq">
+          <mxGeometry relative="1" as="geometry" x="-0.2" y="0">
+            <Array as="points">
+              <mxPoint x="1005" y="610" />
+              <mxPoint x="1570" y="610" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_state_c" value="state[2:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.1250;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_acq" target="p1_cdc_state">
+          <mxGeometry relative="1" as="geometry" x="0.3" y="0">
+            <Array as="points">
+              <mxPoint x="1500" y="575" />
+              <mxPoint x="840" y="575" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_evt_c" value="evt_t: is_done, seq, start_addr, ts[63:0], auto, forced" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.6875;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_acq" target="p1_cdc_evt">
+          <mxGeometry relative="1" as="geometry" x="0.2" y="0">
+            <Array as="points">
+              <mxPoint x="1635" y="592" />
+              <mxPoint x="1170" y="592" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_rd_addr" value="rd_en, rd_regce,&lt;br&gt;rd_addr[14:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=0.3750;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3750;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_readout" target="p1_ring">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="-50" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_rd_data" value="rd_data[15:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=0.7500;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7500;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_ring" target="p1_readout">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="40" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_axis" value="AXIS 16b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.4259;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_readout" target="p1_x_axis">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-16" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_axil" value="s_axil" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=1.0000;exitY=0.5333;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_x_axil" target="p1_regs">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_hwif_out" value="hwif_out" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=1.0000;exitY=0.2500;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.0962;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_regs" target="p1_ctrl">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_hwif_in" value="hwif_in" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.0000;exitY=0.2115;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.7500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_ctrl" target="p1_regs">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_clk_rst" value="aresetn" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=1.0000;exitY=0.6429;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_x_clk" target="p1_cdc_rst">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_ctrl_live" value="live_cfg_t" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.2045;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_ctrl" target="p1_cdc_live">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="-32" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_ctrl_cmd" value="cmd_t (valid/ready)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.7045;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_ctrl" target="p1_cdc_cmd">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="48" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_state_ctrl" value="acq_state[2:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4545;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_cdc_state" target="p1_ctrl">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="-42" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_evt_ctrl" value="evt_t" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.9545;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_cdc_evt" target="p1_ctrl">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="22" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_lowz_ctrl" value="lowz_fire" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#c77d00;strokeWidth=1.5;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0909;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_cdc_lowz" target="p1_ctrl">
+          <mxGeometry relative="1" as="geometry" x="-0.1" y="0">
+            <Array as="points">
+              <mxPoint x="510" y="750" />
+              <mxPoint x="600" y="750" />
+            </Array>
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_ro_cmd" value="ro_start, ro_abort, ro_start_addr[14:0],&lt;br&gt;ro_n_samples, ro_pre_len[31:0], ro_ts[63:0],&lt;br&gt;ro_seq[15:0], ro_afe[5:0], ro_decim_mode/factor/avg_log2,&lt;br&gt;ro_auto_trig, ro_forced" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=1.0000;exitY=0.1923;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.2593;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_ctrl" target="p1_readout">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-48" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_ro_stat" value="ro_busy, ro_done, ro_stats_valid,&lt;br&gt;ro_min / ro_max[15:0], ro_ovr_cnt[31:0]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.0000;exitY=0.7407;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.4423;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_readout" target="p1_ctrl">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-32" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_i1" value="cfg_ok,&lt;br&gt;decim_ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=8;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_chk" target="p1_c_fsm">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-26" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_i2" value="send_arm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=8;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_fsm" target="p1_c_snap">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_i3" value="adc_ready" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.2500;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_wake" target="p1_c_fsm">
+          <mxGeometry relative="1" as="geometry" x="-0.1" y="0">
+            <Array as="points">
+              <mxPoint x="655" y="985" />
+              <mxPoint x="840" y="985" />
+            </Array>
+            <mxPoint x="-30" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_i4" value="!settling" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.7895;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7500;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_settle" target="p1_c_fsm">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="34" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_i5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_clamp" target="p1_c_settle">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_e_afe_o" value="AFE pins" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.2000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6957;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_afe" target="p1_x_afe">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="30" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p1_e_pdwn_o" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.7000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0625;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_afe" target="p1_x_pdwn">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_e_irq_o" value="irq" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=0.6500;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.2941;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p1_1" source="p1_c_err" target="p1_x_irq">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="16" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="p2" name="2 Control, records, registers">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2040" pageHeight="1620" math="0" shadow="0">
+      <root>
+        <mxCell id="p2_0" />
+        <mxCell id="p2_1" parent="p2_0" />
+        <mxCell id="p2_title" value="&lt;b&gt;ad9215_capture control view&lt;/b&gt; (acq FSM, controller / readout FSMs, record packet, registers)&lt;br&gt;Generated 2026-12-05 18:07 UTC&lt;br&gt;source: rtl/ and rdl/ as of 3007c1b" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#fffbe6;strokeColor=#b0a060;strokeWidth=1.5;align=left;spacing=4;verticalAlign=top;" vertex="1" parent="p2_1">
+          <mxGeometry x="20" y="20" width="560" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_band_acq" value="&lt;b&gt;adc_clk domain: ad9215_acq state machine&lt;/b&gt; (acq_state_e; ACQ_STATE register value in brackets)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f3f8fd;strokeColor=#6c8ebf;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p2_1">
+          <mxGeometry x="20" y="120" width="1960" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_s_idle" value="&lt;b&gt;IDLE [0]&lt;/b&gt;&lt;br&gt;no writes" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="60" y="170" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_s_fill" value="&lt;b&gt;FILL [1]&lt;/b&gt;&lt;br&gt;write PRE_LEN samples, triggers ignored" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="360" y="170" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_s_wait" value="&lt;b&gt;WAIT_FOR_TRIGGER [2]&lt;/b&gt;&lt;br&gt;keep writing (ring wraps), trigger accepted after HOLDOFF" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="680" y="170" width="230" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_s_post" value="&lt;b&gt;POST [3]&lt;/b&gt;&lt;br&gt;write POST_LEN samples (incl. trigger sample)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="1040" y="170" width="210" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_s_done" value="&lt;b&gt;DONE [4]&lt;/b&gt;&lt;br&gt;ring frozen, readout runs, no writes" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="1400" y="170" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_abort_note" value="CMD_ARM with PRE_LEN = 0 goes straight to WAIT. Trigger = force | level/ext hit after HOLDOFF | auto timeout. CMD_ABORT: any state to IDLE. CMD_FORCE in FILL is remembered and fires on the first WAIT sample (ignores HOLDOFF). Events to aclk: trigger (IRQ TRIG), then done (start_addr, ts, flags)." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=10;spacing=2;" vertex="1" parent="p2_1">
+          <mxGeometry x="700" y="245" width="700" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_band_ctl" value="&lt;b&gt;aclk domain: ad9215_ctrl and ad9215_readout state machines&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f5faf3;strokeColor=#82b366;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p2_1">
+          <mxGeometry x="20" y="400" width="1960" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_c_idle" value="&lt;b&gt;C_IDLE&lt;/b&gt;&lt;br&gt;SW ARM accepted: arm_pending" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="60" y="450" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_c_armed" value="&lt;b&gt;C_ARMED&lt;/b&gt;&lt;br&gt;CMD_ARM sent once ADC_READY and not settling" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="380" y="450" width="230" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_c_read" value="&lt;b&gt;C_READOUT&lt;/b&gt;&lt;br&gt;done event: ro_start" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="740" y="450" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_r_idle" value="&lt;b&gt;R_IDLE&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="1100" y="450" width="120" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_r_hdr" value="&lt;b&gt;R_HDR&lt;/b&gt;&lt;br&gt;16 words" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="1290" y="450" width="120" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_r_data" value="&lt;b&gt;R_DATA&lt;/b&gt;&lt;br&gt;n_samples words" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="1480" y="450" width="140" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_r_trl" value="&lt;b&gt;R_TRL&lt;/b&gt;&lt;br&gt;12 words, TLAST" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=center;spacing=4;" vertex="1" parent="p2_1">
+          <mxGeometry x="1690" y="450" width="150" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_band_rec" value="&lt;b&gt;Record packet on m_axis (16-bit words, little endian, TLAST on the last trailer word, also on abort)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p2_1">
+          <mxGeometry x="20" y="650" width="1960" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_rec_hdr" value="&lt;b&gt;Header, 32 B (HDR_WORDS = 16)&lt;/b&gt;&lt;br&gt;0-1 flags: [5:0] AFE pins, [7:6] DECIM_MODE, [8] AUTO_TRIG, [9] FORCED&lt;br&gt;2-3 seq&lt;br&gt;4-7 n_samples (PRE_LEN + POST_LEN)&lt;br&gt;8-11 pre_len&lt;br&gt;12-19 timestamp (adc_clk cycle of trigger)&lt;br&gt;20-21 DECIM_FACTOR used&lt;br&gt;22 AVG_COUNT_LOG2 used&lt;br&gt;23-31 reserved (0)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=left;spacing=4;verticalAlign=top;" vertex="1" parent="p2_1">
+          <mxGeometry x="50" y="700" width="600" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_rec_smp" value="&lt;b&gt;Samples&lt;/b&gt;&lt;br&gt;PRE_LEN + POST_LEN words read from the ring starting at start_addr = (T - PRE_LEN) mod depth&lt;br&gt;&lt;br&gt;Sample word (16 b):&lt;br&gt;[15:1] signed Q15, left-justified (10-bit code in [15:6], averaging fills lower bits)&lt;br&gt;[0] OR (overrange; OR of the window when decimated)&lt;br&gt;&lt;br&gt;Peak mode: two words per window (min, then max)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=left;spacing=4;verticalAlign=top;" vertex="1" parent="p2_1">
+          <mxGeometry x="690" y="700" width="620" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_rec_trl" value="&lt;b&gt;Trailer, 24 B (TRL_WORDS = 12)&lt;/b&gt;&lt;br&gt;0-1 min, 2-3 max (OR bit masked)&lt;br&gt;4-7 overrange sample count&lt;br&gt;8-15 sum (signed 64 b)&lt;br&gt;16-19 samples actually sent&lt;br&gt;20-21 status: [0] COMPLETE, [1] ABORTED, [2] ANY_OR&lt;br&gt;22-23 reserved&lt;br&gt;Tallied on accepted beats (TVALID and TREADY)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;align=left;spacing=4;verticalAlign=top;" vertex="1" parent="p2_1">
+          <mxGeometry x="1360" y="700" width="590" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_band_reg" value="&lt;b&gt;Register map (AXI4-Lite, aclk; PeakRDL-generated ad9215_capture_regs)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p2_1">
+          <mxGeometry x="20" y="1000" width="1200" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_reg_tbl" value="&lt;table cellpadding=&quot;3&quot; cellspacing=&quot;0&quot; border=&quot;1&quot; style=&quot;font-size:11px;border-collapse:collapse;&quot;&gt;&lt;tr&gt;&lt;th&gt;Offset&lt;/th&gt;&lt;th&gt;Register&lt;/th&gt;&lt;th&gt;Contents&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x00&lt;/td&gt;&lt;td&gt;ID&lt;/td&gt;&lt;td&gt;0xAD921501&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x04&lt;/td&gt;&lt;td&gt;PARAMS&lt;/td&gt;&lt;td&gt;DEPTH_LOG2&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x08&lt;/td&gt;&lt;td&gt;CTRL&lt;/td&gt;&lt;td&gt;ARM, ABORT, FORCE_TRIG (pulses), CONTINUOUS, OHSHIT_LOWZ_CLAMP&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x0C&lt;/td&gt;&lt;td&gt;STATUS&lt;/td&gt;&lt;td&gt;ACQ_STATE, ADC_READY, AFE_SETTLING, ARM_PENDING, BUSY&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x10 / 0x14&lt;/td&gt;&lt;td&gt;IRQ_STATUS / IRQ_ENABLE&lt;/td&gt;&lt;td&gt;REC_DONE, TRIG, OVR (W1C), ERR (read-only in status)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x18&lt;/td&gt;&lt;td&gt;ADC_CTRL&lt;/td&gt;&lt;td&gt;PDWN, OFFSET_BIN&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x1C&lt;/td&gt;&lt;td&gt;WAKE_CYCLES&lt;/td&gt;&lt;td&gt;ACLK_CYCLES, default 700000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x20&lt;/td&gt;&lt;td&gt;AFE&lt;/td&gt;&lt;td&gt;GAIN[1:0], ATTEN[1:0], K_50OHM, K_ACCPL_N&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x24&lt;/td&gt;&lt;td&gt;SETTLE_CYCLES&lt;/td&gt;&lt;td&gt;ACLK_CYCLES, default 500000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x28&lt;/td&gt;&lt;td&gt;DECIM&lt;/td&gt;&lt;td&gt;DECIM_MODE, AVG_COUNT_LOG2, DECIM_FACTOR&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x2C / 0x30&lt;/td&gt;&lt;td&gt;TRIG_CFG / TRIG_LEVEL&lt;/td&gt;&lt;td&gt;SOURCE, SLOPE, AUTO / LEVEL_Q15, HYSTERESIS_Q15&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x34-0x40&lt;/td&gt;&lt;td&gt;PRE_LEN, POST_LEN, HOLDOFF, AUTO_TIMEOUT&lt;/td&gt;&lt;td&gt;NUM_SAMPLES; defaults 2048, 2048, 0, 100000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x44 / 0x48&lt;/td&gt;&lt;td&gt;ERR_STATUS / LOWZ_CLAMP_OR_COUNT&lt;/td&gt;&lt;td&gt;sticky W1C errors / OR-sample count (default 64)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x50-0x68&lt;/td&gt;&lt;td&gt;REC_*&lt;/td&gt;&lt;td&gt;last record: LEN, TS_LO/HI, INFO, MINMAX, OVR_COUNT, REC_COUNT&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0x80-0x94&lt;/td&gt;&lt;td&gt;TEST_*&lt;/td&gt;&lt;td&gt;CTRL (PATTERN_SELECT), PHASE_INC, AMPLITUDE, DC, P2P, DUTY&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p2_1">
+          <mxGeometry x="40" y="1040" width="1160" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_band_pat" value="&lt;b&gt;Test source patterns (adc_clk, ad9215_test_src)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p2_1">
+          <mxGeometry x="1240" y="1000" width="740" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_pat_tbl" value="&lt;table cellpadding=&quot;3&quot; cellspacing=&quot;0&quot; border=&quot;1&quot; style=&quot;font-size:11px;border-collapse:collapse;&quot;&gt;&lt;tr&gt;&lt;th&gt;PATTERN_SELECT&lt;/th&gt;&lt;th&gt;Source&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0, 11-15&lt;/td&gt;&lt;td&gt;ADC pass-through&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;1&lt;/td&gt;&lt;td&gt;constant (CONSTANT_CODE)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;2&lt;/td&gt;&lt;td&gt;ramp&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;3 / 4 / 5 / 6&lt;/td&gt;&lt;td&gt;saw / square / triangle / sine ROM (PEAK_AMPLITUDE)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;7&lt;/td&gt;&lt;td&gt;PRBS-15&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;8&lt;/td&gt;&lt;td&gt;square with duty (HIGH_FRACTION_Q16)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;9&lt;/td&gt;&lt;td&gt;triangle (PEAK_TO_PEAK_CODES)&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;10&lt;/td&gt;&lt;td&gt;sine table, 1K x 17 b ROM (PEAK_TO_PEAK_CODES)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;br&gt;f = TEST_PHASE_INC x f_adc / 2^32 (one shared phase accumulator, patterns 3-6 and 8-10)." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p2_1">
+          <mxGeometry x="1260" y="1040" width="700" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_band_cl" value="&lt;b&gt;Timers and AFE outputs (aclk)&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;dashed=1;" vertex="1" parent="p2_1">
+          <mxGeometry x="1240" y="1350" width="740" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_cl_txt" value="ARM waits in ARM_PENDING until the ADC wake timer expired (ADC_READY) and the AFE settle timer is idle. Any AFE register write or low-Z clamp event restarts the settle timer; an AFE write while armed sets ERR_STATUS.AFE_WRITE. Low-Z clamp (CTRL.OHSHIT_LOWZ_CLAMP): LOWZ_CLAMP_OR_COUNT consecutive raw OR samples close the 50 ohm relay (K_50OHM_ON) until SW clears ERR_STATUS.LOWZ_CLAMP." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=2;" vertex="1" parent="p2_1">
+          <mxGeometry x="1260" y="1390" width="700" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_f1" value="CMD_ARM" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_s_idle" target="p2_s_fill">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-26" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_f2" value="fill_cnt &amp;gt;= PRE_LEN" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_s_fill" target="p2_s_wait">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-16" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_f3" value="trigger" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_s_wait" target="p2_s_post">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-26" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_f4" value="post_cnt &amp;gt;= POST_LEN&lt;br&gt;(emits done event)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_s_post" target="p2_s_done">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-26" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_f5" value="CMD_RELEASE (readout sends it after TLAST, no SW action)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.8000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_s_done" target="p2_s_idle">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1560" y="345" />
+              <mxPoint x="155" y="345" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_f6" value="CMD_ARM (CONTINUOUS: release + re-arm)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.3500;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_s_done" target="p2_s_fill">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1470" y="290" />
+              <mxPoint x="455" y="290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_g1" value="send_arm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_c_idle" target="p2_c_armed">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_g2" value="evt.is_done" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_c_armed" target="p2_c_read">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_g3" value="ro_done: irq REC_DONE / OVR, REC_COUNT++, CMD_RELEASE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#4d8a2c;strokeWidth=1.5;dashed=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_c_read" target="p2_c_idle">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="840" y="590" />
+              <mxPoint x="160" y="590" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_h1" value="start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_r_idle" target="p2_r_hdr">
+          <mxGeometry relative="1" as="geometry" x="0.0" y="0">
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_h2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_r_hdr" target="p2_r_data">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_h3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_r_data" target="p2_r_trl">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_h4" value="done pulse" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_r_trl" target="p2_r_idle">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1765" y="590" />
+              <mxPoint x="1160" y="590" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_k1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_rec_hdr" target="p2_rec_smp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_k2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeColor=#2f5d9e;strokeWidth=2;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="p2_1" source="p2_rec_smp" target="p2_rec_trl">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

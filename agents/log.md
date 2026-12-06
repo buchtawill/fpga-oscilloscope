@@ -68,3 +68,393 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Did: verified WSL → `cmd.exe /c C:\Xilinx\Vivado\2024.1\bin\vivado.bat -version` runs (2024.1, SW Build 5076996)
 - Findings: agents in WSL can drive Windows Vivado if the repo is on C:\ (/mnt/c/...); repo
   currently lives in WSL home, which Windows Vivado can't use reliably
+
+## [2026-11-25] build | oscope_main project script made repo-relative
+- Request: make Makefile/build.bat use the user's exported oscope_top_project.tcl
+- Did: edited oscope_top_project.tcl (write_project_tcl export) to be repo-relative: shared_ip
+  RTL, BD from src/bd/system_bd.tcl, src/constraints/*.xdc; removed old incremental .dcp;
+  flows 2023 → 2024. Makefile/build.bat call it; re-added export_bd.tcl → system_bd.tcl
+- Findings: `build.bat proj` on Windows Vivado 2024.1 (driven from WSL) creates
+  oscope_main_proj with no errors. system_bd.tcl was exported from an out-of-date/unvalidated
+  BD (CRITICAL WARNING 2052); re-export after upgrading IP + validating.
+
+## [2026-11-26] query | How repos structure knowledge for AI agents
+- Request: general question on common README/knowledge layouts for AI agents in repos
+- Did: answered from general knowledge; no files changed besides this log
+
+## [2026-11-26] setup | Log only real work; drop CLAUDE.md
+- Request: log only when work is done, with the reason; merge CLAUDE.md into AGENTS.md
+- Why: logging every read-only question added noise; one tool-neutral entry file instead of
+  two identical copies
+- Did: RULES.md step 5 + log format (added `Why:` line); AGENTS.md wording; removed CLAUDE.md
+
+## [2026-11-26] query | Evaluate adc_capture, plan ad9215_capture
+- Request: review shared_ip/adc_capture against the AD9215 datasheet; advise on a register-driven
+  ad9215_capture front end and on streaming float vs raw samples
+- Why: user is re-architecting the ADC front end
+- Did: traced ADC nets in reva_artix.sch, updated pcb/adc_ad9215.md (pins, MODE strap, timing)
+- Findings: PDWN (A4) has a pull-up and is not driven by the current design, so the ADC stays in
+  standby. ADC clock pin is B4. MODE strap selects offset binary with DCS on.
+  Recommended raw left-justified int16 samples plus SW calibration instead of float32 in HW.
+
+## [2026-11-26] setup | Concise answers rule
+- Request: add a conciseness preference to AGENTS.md
+- Why: user prefers short answers by default
+- Did: AGENTS.md: answers concise unless detail is necessary or requested
+
+## [2026-11-26] query | BRAM budget + AXI DMA FIFO depth
+- Request: total BRAM, MicroBlaze V share, AXI DMA FIFO depth; does ad9215_capture need a BRAM FIFO
+- Why: sizing the new ad9215_capture buffering
+- Did: ran hierarchical utilization on the routed oscope_main checkpoint; read axi_dma/datamover
+  source; filed both into rtl/microblaze_system.md. Started a subagent writing the AD9215 BFM.
+
+## [2026-11-26] build | AD9215 BFM for ad9215_capture testbenches
+- Request: subagent-built SystemVerilog BFM of the AD9215 for the new capture core
+- Why: the new front end needs a realistic ADC model (latency, tOD window, OR, PDWN/wake)
+- Did: fpga/shared_ip/ad9215_capture/{Makefile, verif/ad9215_bfm.sv, verif/tb_ad9215_bfm.sv}
+- Findings: self-test PASS on xsim 2024.1 (Windows, run by hand; Makefile untested on Linux).
+  xsim leaks fork/join_none processes per clock edge (about 5 KB per sample), so the BFM uses NBA ticks plus queues.
+  OR threshold is not specified in the datasheet; the model asserts OR when the rounded code falls outside 0..1023.
+
+## [2026-11-26] edit | ad9215_capture RTL started + verification plan
+- Request: build ad9215_capture (SystemRDL regs, SV RTL, Verilog wrapper, Makefiles) at 50 MSPS
+  with the pre-trigger history in BRAM; then plan the testbenches before any subsystem TB
+- Why: replacing the legacy adc_capture front end; user wants the test strategy reviewed first
+- Did: rdl/ad9215_capture.rdl; generated rtl/regs/ (PeakRDL regblock, AXI4-Lite) and
+  sw/ad9215_capture_regs.h; rtl/ad9215_capture_pkg.sv, ad9215_adc_if.sv, ad9215_decim.sv,
+  ad9215_trigger.sv (not compiled yet). Saved the draft plan as rtl/ad9215_capture_verif.md.
+  PeakRDL installed in .venv.
+- Findings: legacy adc_capture had no pre-trigger (FIFO only), so BRAM ring is new logic.
+  100 MSPS needs the AD9215-105 part.
+
+## [2026-11-26] edit | ad9215_capture verif scope narrowed
+- Request: drop L3/L4, keep SVA; check whether the register map is done before architecting
+- Why: user wants the unit encapsulated (DMA = validated IP, AXIS sink) and the control-block
+  architecture settled before the testbench plan
+- Did: rtl/ad9215_capture_verif.md (decisions + on-hold note)
+- Findings: RDL is drafted and generated (regblock, C header) but unreviewed; no top, acq FSM,
+  BRAM ring, readout or CDC RTL exists yet. CTRL has no RELEASE although cmd_e has CMD_RELEASE.
+
+## [2026-11-26] edit | ad9215_capture record header + PRE_LEN default
+- Request: drop magic/version, keep seq and pre_len (default half the record), add average
+- Why: records must be self-describing in DDR (continuous mode overwrites REC_* registers)
+- Did: rdl/ad9215_capture.rdl: 40-byte AXIS record header documented (flags, seq, n_samples,
+  pre_len, 64-bit timestamp, min, max, ovr count, 64-bit sum); PRE_LEN/POST_LEN reset 2048/2048.
+  Regenerated rtl/regs/ + sw header; added `make regs` (the RDL referenced it, it didn't exist).
+- Findings: average is sent as a sum (SW divides) to avoid a non-power-of-2 divider in RTL.
+
+## [2026-11-26] edit | ad9215_capture ring default 32K samples
+- Request: use 32K samples instead of 16K
+- Why: BRAM is not the tight budget (63.5 of 75 RAMB36 free; LUTs are at 69%)
+- Did: rtl/ad9215_capture_verif.md design assumption updated (32K x 16 = 16 RAMB36)
+
+## [2026-11-26] query | LUT breakdown of oscope_main
+- Request: what uses the most LUTs; break down the current design
+- Why: LUTs (69%) are the tight budget before adding ad9215_capture + AXI DMA
+- Did: report_utilization -hierarchical on the routed oscope_main checkpoint (Vivado 2024.1,
+  batch); filed the table + SmartConnect split proposal in rtl/microblaze_system.md
+- Findings: SmartConnect alone is 10.9k LUTs (48%): one 4x5 crossbar mixing memory and
+  AXI-Lite peripherals, plus a 148.5 MHz clock crossing for VDMA
+
+## [2026-11-26] build | Split SmartConnect in oscope_main BD
+- Request: subagent splits axi_smc in oscope_main_proj; build must never write src/bd;
+  export only after a successful bitstream
+- Why: SmartConnect was 48% of LUTs; LUT budget needed for ad9215_capture + AXI DMA
+- Did: (subagent) design_1 in oscope_main_proj: axi_smc_mem + axi_periph, VDMA MM2S on ui_clk;
+  bitstream + XSA built; created fpga/oscope_main/export_bd.tcl (bitstream-gated, not run).
+  Updated rtl/microblaze_system.md, rtl/build_flow.md (was stale: system.tcl, create_proj.tcl).
+- Findings: LUTs 22,636 to 15,680; WNS 0.183 ns. Vivado 2024.1 IP-cache crash in launch_runs
+  (workaround in build_flow.md). src/bd/system_bd.tcl NOT yet updated. BD backup:
+  scratchpad/bd_split/design_1.bd.bak (temp dir).
+
+## [2026-11-26] query | Why Vivado crashed during the BD split build
+- Request: why did Vivado crash so many times
+- Why: crash will recur on future multi-IP BD changes
+- Did: read subagent scratch logs + hs_err dump; added evidence and untried fixes to rtl/build_flow.md
+- Findings: all crashes at the parallel IP-cache check (runCacheChecks finishWork); first one
+  "couldn't read" an xgui Tcl file that exists. Consistent with a threading race in Vivado.
+
+## [2026-11-26] edit | ad9215_capture: auto release, ERR_STATUS, WAIT_FOR_TRIGGER
+- Why: user decisions on the front end controller architecture
+- Did: pkg: ACQ_WAIT -> ACQ_WAIT_FOR_TRIGGER, CMD_RELEASE removed; RDL: ERR_STATUS @0x44
+  (CFG, DECIM_CFG, ARM_BUSY, AFE_WRITE), IRQ ERR bit, STATUS.CFG_ERR removed; regenerated regs.
+  Architecture in rtl/ad9215_capture_arch.md. Two-stage decimation deferred.
+
+## [2026-11-26] edit | ad9215_capture: low-Z clamp, settle on GAIN only
+- Why: user decisions (relay settle only when GAIN changes; opt-in OR-triggered 50 ohm clamp)
+- Did: RDL: CTRL.OHSHIT_LOWZ_CLAMP (reset 0), ERR_STATUS.LOWZ_CLAMP, LOWZ_CLAMP_OR_COUNT @0x48
+  (default 64); SETTLE_CYCLES doc; regenerated regs; updated rtl/ad9215_capture_arch.md
+
+## [2026-11-26] edit | ad9215_capture: settle timer on any AFE write
+- Why: user decision; all AFE outputs (gain_ctl, k1k0, k_50ohm, k_acCplBar) switch relays.
+  Supersedes "settle only on GAIN change" in the previous entry.
+- Did: RDL SETTLE_CYCLES / STATUS.AFE_SETTLING docs (any AFE write or low-Z clamp); regs regenerated
+
+## [2026-11-26] edit | ad9215_capture: descriptive DECIM field names
+- Why: user found RATIO / AVG_LOG2 unclear
+- Did: DECIM.MODE/AVG_LOG2/RATIO -> DECIM_MODE/AVG_COUNT_LOG2/DECIM_FACTOR in RDL, pkg
+  (avg_count_log2, decim_factor), ad9215_decim.sv ports; regs regenerated
+
+## [2026-11-26] edit | ad9215_capture: descriptive field names + decimation in header
+- Why: user wants self-explanatory field names; SW needs the decimation factor per record
+  for the time axis
+- Did: RDL fields N/TS/CYCLES/LEVEL/HYST -> NUM_SAMPLES, NUM_OR_SAMPLES, NUM_RECORDS,
+  TIMESTAMP, ACLK_CYCLES, LEVEL_Q15, HYSTERESIS_Q15; header bytes 36-38 = DECIM_FACTOR,
+  AVG_COUNT_LOG2; regs regenerated; rtl/ad9215_capture_arch.md updated
+
+## [2026-11-26] build | ad9215_capture RTL implemented (subagent)
+- Why: implement the agreed architecture before planning verification
+- Did: full RTL + wrapper, modular test source (TEST_* block at 0x80, replaces ADC_CTRL test
+  fields), scripts/ooc_synth.tcl, make elab/synth; PeakRDL cpuif now axi4-lite-flat
+- Findings: elab 0 warnings; BFM PASS; OOC 2.2k LUT, 16 RAMB36, timing met at 100 MHz adc_clk.
+  Stats moved to an aclk pre-scan (+375 us/record). Scratch smoke TB exists only in temp dir.
+
+## [2026-11-26] build | ad9215_capture RTL implemented (subagent)
+- Why: implement the agreed architecture before planning verification
+- Did: full RTL + wrapper, modular test source (TEST_* block at 0x80, replaces ADC_CTRL test
+  fields), scripts/ooc_synth.tcl, make elab/synth; PeakRDL cpuif now axi4-lite-flat
+- Findings: elab 0 warnings; BFM PASS; OOC 2.2k LUT, 16 RAMB36, timing met at 100 MHz adc_clk.
+  Stats moved to an aclk pre-scan (+375 us/record). Scratch smoke TB exists only in temp dir.
+
+## [2026-11-27] build | ad9215_capture trailer + regs as build product
+- Why: remove the 375 us stats pre-scan (blind time); RDL is the only register source of truth
+- Did: (subagent) readout = 32 B header, samples, 24 B trailer (stats, sent count, status);
+  2,063 LUT, timing met. Moved PeakRDL outputs rtl/regs/ + sw/ to rdl/out/ (gitignored, make
+  regenerates); added repo requirements.txt (PeakRDL). Arch page updated.
+
+## [2026-11-27] build | ad9215_capture testbench (subagent)
+- Why: unit-level verification before BD integration
+- Did: verif/ tb_top/tb_pkg/tb_sva/tb_if, 16 tests (one file each), RDL-generated tb regs,
+  make test/regress; rtl/ad9215_capture_verif.md rewritten
+- Findings: regress 20/20 PASS (re-run independently); 11/11 mutations caught; no DUT bugs;
+  several xsim 2024.1 SV bugs (see verif page)
+
+## [2026-11-27] build | ad9215_capture + AXI DMA integrated into oscope_main BD (Linux)
+- Request: retry the BD edit on the Linux build machine (Windows Vivado crashed in open_bd_design)
+- Did: fpga/oscope_main/add_ad9215_capture.tcl (one-shot): ad9215_capture_0 module ref, axi_dma_adc
+  (S2MM, simple, 16 b, 23 b length), clk_wiz_adc MMCM 50 MHz, irq_concat -> intc, ADC/AFE ports;
+  XDC B4/A4 + bank-35 IOSTANDARD; project tcl + Makefile add the RTL/regs; system_bd.tcl exported
+- Findings: no Vivado crash on Linux. Routed WNS +0.193 / WHS +0.025, 19.5k LUT (60%), 28.5 BRAM.
+  Fixes needed: wrapper FREQ_HZ removed, PLL->MMCM (REQP-1712), explicit IOSTANDARD (NSTD-1)
+
+## [2026-11-27] build | Scripted Vitis workspace + color_bars / ddr_test apps
+- Request: Vitis project like motion_capture's create_vitis.py, color bars + full 256 MB DDR test
+- Did: software/oscope_main (Makefile, scripts/{vitis_common,create_vitis,build_app_only}.py,
+  run_app.tcl, apps/color_bars, apps/ddr_test with LMB-only lscript.ld); both ELFs build. Apps by subagent.
+- Findings: Xil_DCacheDisable is a no-op on MicroBlaze V; ddr_test switched to invalidate-before-read.
+  Not run on HW (no JTAG on this machine).
+
+## [2026-11-27] query | FT2232H USB/JTAG enumeration failure (bring-up after 2 years)
+- Why: Linux host could not enumerate the board's FT2232H (Cannot enable, then error -71)
+- Findings: bad USB cable + poor mini-B seating (user-confirmed). Schematic checks of FT1 support
+  circuitry all OK. JTAG now works; details in pcb/errata.md (Bring-up notes).
+
+## [2026-11-27] build | ad9215_capture waveform generator (square/duty, triangle, CORDIC sine)
+- Why: richer RTL test waveforms in p2p / offset / DDS terms without the ADC (bring-up, SW dev)
+- Did: patterns 8-10 in ad9215_test_src (shared phase acc + multiplier), new rtl/ad9215_cordic.sv
+  (16-stage pipelined), RDL TEST_P2P @0x90 / TEST_DUTY @0x94 (live cfg CDC); 5 tests test_wavegen_*,
+  bit-exact + real-math ref model; legacy 3-6 kept bit-exact; arch + verif pages updated
+- Findings: regress 25/25 PASS; OOC +1,040 LUT / +1,052 FF / 0 DSP, WNS adc_clk +1.026 / aclk +1.649.
+  New .sv file: existing oscope_main_proj must add it (project tcl globs rtl/*.sv on re-create).
+
+## [2026-11-27] build | ddr_test PASS on hardware
+- Why: validate the DDR3/MIG interface of the new oscope_main design
+- Findings: data bus, address bus, byte lanes, full 256 MB addr-in-addr + inverse all PASS,
+  0 errors, ~3 min. First JTAG + UART bring-up of the oscope_main bitstream.
+
+## [2026-11-27] build | ad9215_capture: CORDIC sine replaced by quarter-wave table
+- Why: user: 957 LUT / 889 FF CORDIC buys nothing at 10 bit; LUTs scarce (oscope_main 60 %), BRAM free
+- Did: rtl/ad9215_sine_lut.sv (1024 x 17 centred quarter table, 1 RAMB18, 3 clk), committed
+  rtl/ad9215_sine_lut.mem from scripts/gen_sine_lut.py; ad9215_cordic.sv deleted; delay line 3 clk;
+  OOC read_mem, Makefile copies .mem to xsim run dirs; TB table model from $sin + analytic error bound
+- Findings: regress 25/25 PASS; OOC 2,176 LUT / 3,560 FF / +1 RAMB18 (CORDIC: 3,105 / 4,421),
+  WNS +1.050 / +1.418. oscope_main project must add rtl/*.mem (not done: out of scope).
+
+## [2026-11-29 17:35 UTC] setup | RULES: status.md rule, date+time stamps, Linux build machine
+- Request: user asked for a rule to keep status.md current and for all knowledge to be time-stamped
+- Why: let future agents see project state at a glance and judge which claims may be stale
+- Did: RULES.md workflow step 5 (status.md), new "Dating knowledge" section (YYYY-MM-DD HH:MM UTC,
+  page + claim stamps, staleness check vs git), log heading format with time, repo rules refreshed
+  (Linux, system_bd.tcl, xilinx_env/vivado_limited, software/oscope_main); status.md stamped
+
+## [2026-11-29 18:55 UTC] build | VGA no-signal root-caused and fixed (VDMA memory clock)
+- Why: 1080p60 VGA showed no signal; vid_out never locked, no hsync/vsync
+- Did: debug GPIO on vid_out + AXIS stream monitor (shared_ip/video_util) + color_bars prints;
+  vid_out FIFO 1024, blank gate, VDMA burst 256/128-bit/linebuf 2048; final fix: whole VDMA on 148.5 MHz
+- Findings: VDMA MM2S moved 4 B per memory clock (523 starve cycles/line at 87.5 MHz); the 11-26
+  interconnect split caused it. HW-verified: locked, 0 starve. Details in rtl/video_pipeline.md.
+## [2026-11-29 19:28 UTC] build | BD cleanup after VGA fix: VDMA reverted, stream monitor removed
+- Request: remove debug leftovers, restore VDMA to burst 8 / 64-bit / line buffer 512 (keep 148.5 MHz clocks), keep only the vid_out status GPIO.
+- Why: bandwidth settings were not the fix and cost ~8.5 BRAM tiles; the monitor served its purpose.
+- Did: BD edit via Tcl (monitor + 2 GPIOs deleted, axi_periph NUM_MI 7, no ILAs/other debug cells found), timing.xdc false paths for mon GPIOs removed, color_bars stream_mon code removed, bitstream + bdtcl + Vitis rebuilt. Routed WNS +0.549, WHS +0.010, 19,907 LUT, 30 BRAM tiles. Not on hardware yet.
+
+## [2026-11-30 04:27 UTC] build | JTAG progressive image loader; color_bars back to plain bars
+- Request: drop the photo-in-ELF overlay; load an image into the live framebuffer over JTAG line by line instead.
+- Why: a 1.5 MB ELF per image is slow and inflexible; the VDMA scans DDR so host writes show immediately; also measures JTAG write rate.
+- Did: color_bars mailbox 0x80FF_FF00 (0 / C01BF00D ready / C01BFA11 fail); scripts/color_bar_image.py + load_image.tcl (auto probe running-hart access on Hart #0 then RISC-V target, else halt mode); run_app.tcl sourceable as library; img_to_header .bgr24 mode; Makefile run APP=color_bar_image; asset -> software/oscope_main/assets/. color_bars built; loader mock-tested only, not on HW.
+
+## [2026-11-30 04:41 UTC] build | oscope_self_test app: full datapath on a scope screen
+- Request: modular bare-metal app: capture test sine 10 kHz / 512 codes ("2 Vpp") -> axi_dma_adc -> DDR -> red trace on a graticule at 100 us/div + stats panel on VGA.
+- Why: first SW exercise of the whole capture/DMA/record path, with on-screen self-checks (seq, length, trailer stats vs samples).
+- Did: apps/oscope_self_test (video, gfx+font8x13 from public-domain misc-fixed 8x13B, fmt, capture, adc_dma, record, measure, scope_ui, main) + host test (test/); vitis_common.py APP_BUILD_OPTIONS (copy generated ad9215_capture_regs.h, -O2, stack 16 KB). Page sw/oscope_self_test.md.
+- Findings: decim /40 -> 1250 samples = 1 ms = 1 px/sample; template default is -O0 + 1 KB stack; never deref the packed PeakRDL struct on RV32 (byte accesses). Built OK, host checks pass; not on HW yet.
+
+## [2026-12-05 17:52 UTC] build | self-test no_draw / draw_slow variants + vid_out diagnostics
+- Request: isolate why vid_out loses lock (DMA traffic vs CPU drawing) and get better video diagnostics.
+- Why: draw-only already fails; the polled 20 ms `underflow` sample cannot see single-cycle pulses.
+- Did: variants no_draw (APP_NO_DRAW) and draw_slow (APP_DRAW_ONLY_RATE_HZ=2U); video.c sticky CH1 decode + lock watchdog; report shows vlock counts. All 4 variants build, 0 app warnings; host test passes; not run on HW.
+
+## [2026-12-05 18:00 UTC] build | self-test: computed plot background + packed stores
+- Request: cut CPU framebuffer DDR traffic (no_draw HW run: 910 wfm/s, locked; drawing is what breaks vid_out).
+- Why: write-through D-cache makes every store an AXI write; erase also read 3 B/px from the 6 MB bg copy (cache miss each).
+- Did: scope_ui plot_color() from per-column/row flag tables (no bg reads), gfx_put_px2 (2 stores/px), gfx_write_bytes + buffered opaque glyph cells. Host test checks plot_bg == bg surface at all plot pixels + store helpers; all 4 variants build, 0 app warnings; not on HW.
+
+## [2026-12-05 18:09 UTC] build | ddr_stress variant for vid_out lock loss
+- Request: measure which CPU DDR access pattern (bank, stride, R/W, rate) breaks 1080p lock.
+- Why: all drawing apps still lose lock; MIG is BANK_ROW_COLUMN so CPU data and the VDMA fb share bank 0.
+- Did: variant oscope_self_test_ddr_stress (APP_DDR_STRESS, src/stress.[ch], 12 phases); all 5 variants build, 0 app warnings, host test passes; not on HW. Docs: oscope_self_test, vitis_flow, status.
+
+## [2026-12-05 18:16 UTC] build | ddr_stress: narrow-store phases
+- Request: HW showed all 32-bit/read stress phases keep lock, but drawing (sb/sh stores) does not; test narrow stores.
+- Why: write-through D-cache makes each sb/sh a single-beat narrow AXI write through SmartConnect into a MIG with NARROW_BURST=0.
+- Did: stress.c now 20 phases (W8/W16 col+seq, PX3 = old 3x sb, PX2 = gfx_put_px2, BANK3 W8/W16 first; ref phase by flag); objdump shows exact sb/sh. 3 variants build, 0 app warnings, host test passes; not on HW.
+
+## [2026-12-05 19:38 UTC] build | lock-loss localisation variants (probe / nofb / lmb)
+- Request: find where in a draw_slow record vid_out loses lock and whether DDR data traffic (not fb stores) is the cause.
+- Why: draw_slow loses lock once per record, but the same store patterns in the stress test never do.
+- Did: APP_LOCK_PROBE (per-column lock poll hook), APP_NO_FB_WRITES (GFX_TRACE_PX2 = empty asm), APP_HOT_IN_LMB (span/flag tables + synth buffer in LMB via .bss.lmb; lscript patch in vitis_common.py); 3 variants + 5 existing build, 0 app warnings, host test passes; LMB 15,024/16,384 B, stack stays DDR; not on HW.
+
+## [2026-12-05 20:35 UTC] build | AFE ranges from the schematic; oscope_self_test switched to the ADC
+- Request: derive the AFE full-scale ranges from the schematic and make the self test use the ADC (AFE range, bring-up, per-range volts).
+- Why: first step toward real signals; the test source hid that the relays / buffer select / volts scale were never traced.
+- Did: traced BNC -> K4/K3 -> divider K1/K0 -> ADA4899 (x1/x2, enabled by 74HC04/08) -> AD8132 (gain 1) -> AD9215: 6 ranges 40..1 Vpp (analog_front_end.md). App: `APP_SAMPLE_SOURCE_ADC`/`APP_AFE_RANGE`, `capture_adc_wait_ready`, `cal_ranges[]` in calib.h, panel/V-div per range; new variant `oscope_self_test_testsrc`; host test runs ADC + test-source configs. All 9 apps build, 0 app warnings; not on HW.
+- Findings: AFE reset (GAIN 0) disables both buffers; ADC SENSE resistors R3/R4 are OMIT (BOM conflict); 50 ohm R606 is 0805, only for the low ranges; no divider compensation.
+
+## [2026-12-05 21:10 UTC] build | oscope_self_test -> oscope_main_app, run-time MODE (self_test|real)
+- Request: rename the app and pick the sample source at run time instead of a compile switch / `_testsrc` variant.
+- Why: one ELF for both the synthetic test source and the real ADC; `make run APP=oscope_main_app MODE=<self_test|real>` (default self_test).
+- Did: git mv app dir + wiki page (all refs, variants.txt, APP_BUILD_OPTIONS, log prefixes; old log entries keep the old name); `runmode.[ch]` `g_run_mode` (.data, magic `0x4D4F440n`), `run_app.tcl mode=` writes it via `nm` address after `dow`; Makefile MODE per APP (color_bar_image keeps auto|running|halt); removed `APP_SAMPLE_SOURCE_ADC`, `_testsrc`. 8 apps/variants build, 0 app warnings; host test passes in both modes; Tcl checked with a mocked xsdb (mwr 0x8000b90c = nm address). Not run on HW. Stale `workspace/oscope_self_test*` dirs are old build products.
+
+## [2026-12-05 21:05 UTC] edit | ad9215_capture: ADC_CTRL.OFFSET_BIN reset 1 -> 0
+- Why: HW showed the rev A AD9215 outputs two's complement (offset-binary decode read ~-507 codes at 0 V);
+  the reset value should match the board so a fresh bitstream decodes correctly without SW setup.
+- Did: RDL reset 0, regs regenerated, TB shadow default 0; regress 25/25 PASS. Takes effect at the next bitstream.
+
+## [2026-12-05 21:45 UTC] query | ADC input bandwidth: amplitude drops above ~100 kHz
+- Observation (user, HW): range 0 (/20), 1 MΩ DC, amplitude falls off strongly above ~100 kHz.
+- Not decimation: timebase is 50 MS/s, decim 1 (sample-mode decimation never attenuates anyway).
+- Likely cause: uncompensated 1 MΩ divider (no caps across R610/R613-R617) = RC low-pass: /20 tap Rth
+  950k||50k = 47.5 kΩ into ~10-30 pF (ADA4899 input + relays + traces) -> fc ~110-335 kHz; /5 tap
+  (160 kΩ) worse. Check: range 4 (/1, bypasses divider) with <=2 Vpp at 1 MHz should keep amplitude.
+- Fix direction (rev B / rework): compensated attenuator (equal R·C per leg, trimmer). User will simulate
+  in LTspice (board/analog-sim/Simulation/attenuator.asc). Not verified yet.
+
+## [2026-12-05 20:25 UTC] build | dac_awg core + generic spi_master, unit sim
+- Request: verify the LTC2630 numbers against docs/ltc2630fg_dac.pdf, implement fpga/shared_ip/dac_awg (RTL + RDL + xsim TB) with a reusable SPI master; no BD changes yet.
+- Why: AOUT waveform generator, verified at unit level before BD integration.
+- Did: datasheet facts into pcb/dac_ltc2630.md (all confirmed; new: power-down = -3.3 V at AOUT, VCC-ref mode = symmetric ±3.3 V); dac_awg (pacer, DDS 4096x16, AXIS stream, gain/offset, ltc2630_ctrl) + common/rtl/spi_master.sv; TB with a datasheet-timing LTC2630 model; pages rtl/dac_awg_arch.md, rtl/dac_awg_verif.md.
+- Findings: regress 31/31 (clean build), 10/11 mutations caught (1 equivalent), OOC WNS +2.968 ns (670 LUT, 2 RAMB36, 2 DSP); TB found 3 RTL bugs (SCK moving with the CS fall on a CPOL change, WT_ADDR not wrapping, time-0 X on the external ack).
+
+## [2026-12-05 20:40 UTC] edit | dac_awg: VCC reference is the default (±3.3 V at AOUT)
+- Request: the user confirmed the VCC reference is the intended design (full ±3.3 V range).
+- Why: with R600 tied to DAC_VDD, only VCC as reference gives a symmetric, ratiometric output with 0 V at code 2048.
+- Did: RDL DAC_CFG.REF_VCC reset 1, OFFSET reset 2048; power-up is now 0111 then 0011+2048; test_powerup / test_dac_cfg updated; regress 21/21. pcb/dac_ltc2630.md, rtl/dac_awg_arch.md, status updated.
+
+## [2026-12-05 21:15 UTC] build | dac_awg in the block design + dac_awg_demo app
+- Request: add dac_awg to the oscope_main BD (irq disconnected) and write a DAC demo app (3 waveforms, log freq sweep, amplitude sweeps).
+- Why: first hardware test of the AWG; ADC and DAC are verified separately before any AOUT -> AIN loopback.
+- Did: BD edit (dac_awg_0 @ 0x44A2_0000, M07, pins G1/G2/F4 IOB), oscope_main.xdc, oscope_top_project.tcl + Makefile (dac_awg regs); spi_master output flops for IOB packing (re-simulated); bitstream WNS +0.271 ns; make bdtcl; apps/dac_awg_demo + vitis_common.py entry.
+- Findings: module-ref RTL edits need update_module_reference before rebuilding (else the stale OOC result is reused).
+
+## [2026-12-05 22:00 UTC] build | merged main bitstream (LMB 64 KB + dac_awg) + dac_awg_demo
+- Request: merge the dac-awg worktree results into the main repo, remove the worktree.
+- Did: committed dac-awg (26e16ec), removed the worktree, merged into main (9d4fd33; system_bd.tcl conflict: kept the 64 KB LMB + dac_awg_0 address), make proj + bitstream, make dac_awg_demo.
+- Findings: WNS +0.257 ns, WHS +0.013 ns, 22,668 LUT, 51 BRAM tiles, DAC pins in IOB; demo built with 0 app warnings. Not run on HW.
+
+## [2026-12-05 21:43 UTC] build | oscope_main_app: DAC sequencer + 50 us/div (first AOUT -> AIN run)
+- Request: in MODE=real play the dac_awg_demo sequence on AOUT while the scope captures AIN; timebase 50 us/div.
+- Did: `dac_seq.[ch]` (non-blocking, time-driven, writes on change), panel DAC line + `dac=` in the report, timebase decim 20 / 625+625 / auto 25000, self_test source 10 kHz, `dac_awg_regs.h` added to the app's build options. Draw-only / stress variants unchanged (DAC compiled out).
+- Findings: built, host test passes; not run on HW. Expect ~165 codes pp at range 0 and roll-off above ~100 kHz.
+
+## [2026-12-05 22:15 UTC] fix | stack-in-LMB broke crt0 .bss clear (garbage counters, 38 s boot, timeouts)
+- Symptom (HW): self_test counters start at huge values, background draw 38 s, record timeouts.
+- Cause: crt0 does memset(__bss_start, 0, _end - __bss_start); with `.stack` moved to lmb_bram_0 the
+  default `_end = .` was the LMB stack top (0x70E8) -> negative length -> DDR wiped until a fault, .bss not
+  reliably zeroed. Fix: vitis_common.py stack_in_lmb also patches `_end = _heap_end;` (all builds rebuilt).
+
+## [2026-12-05 22:25 UTC] edit | oscope_main_app: 500 us/div, DAC sweep 100 Hz-10 kHz
+- Why: user wants the low-frequency end of the AOUT->AIN sweep readable (100 Hz = 0.5 period on screen).
+- Did: decim 200 (250 kS/s), 1250 samples = 5 ms screen, auto timeout 50 ms, self_test source 1 kHz;
+  dac_seq F_START/F_STOP 100 Hz / 10 kHz. Builds clean, host test passes; not on HW.
+
+## [2026-12-05 22:33 UTC] build | calibration apps: oscope_adc_zero + awg_zero_output
+- Why: user wants to measure the ADC zero offset / noise (grounded input) and trim the AOUT zero / gain with a multimeter.
+- Did: variant APP_ADC_ZERO (forced real, range 4, no DAC) with zero_stats.[ch] (window + total mean/rms/pp/ENOB/histogram, LMB accumulators, UART line + panel section); new app awg_zero_output (OFFSET.CODE DC level, UART trim keys); host test extended.
+- Findings: builds clean (0 app warnings), _end = _heap_end in DDR; not run on HW. HW averaging mode not used (raw samples needed for noise).
+
+## [2026-12-05 23:00 UTC] calibration | DAC (AOUT) 0 V code = 2063 (nominal 2048)
+- Measured by the user with awg_zero_output + Agilent 54622 averaging: code 2063 gives the closest 0 V
+  at AOUT (VCC reference, unloaded): offset +15 codes (~+24 mV at 1.611 mV/code) vs nominal.
+- Applied: OFFSET_0V 2063 in dac_awg_demo and oscope_main_app dac_seq.c; awg_zero_output starts at 2063
+  ('0' key still = 2048 nominal). RDL reset (OFFSET.CODE 2048) unchanged: board-specific, set by SW.
+
+## [2026-12-05 22:54 UTC] fix | oscope_adc_zero replaced by oscope_adc_zero_avg + oscope_adc_noise; record timeout derived
+- Why: HW showed constant record timeouts: a grounded input never triggers, so each record waited the 50 ms auto trigger (12500 samples at 250 kS/s) + pre/post against a fixed 50 ms APP_RECORD_TIMEOUT_US. Now timeout = 2 x (pre + auto + post)/rate + 20 ms for all builds, calibration apps use ~1 ms AUTO_TIMEOUT.
+- Did: `oscope_adc_zero_avg` (DECIM avg 2^10, 48.83 kS/s, zero_stats in 1/32-code units via frac_bits, 2.56 ms/div) and `oscope_adc_noise` (50 MS/s, 2.5 us/div, integer codes); capture_cfg_t decim_mode/avg_log2; host test covers the averaged accumulation. Not on HW.
+
+## [2026-12-05 23:20 UTC] calibration | ADC zero offset, range 4 (/1 x1) = -6.981 codes (-13.6 mV)
+- Measured by the user: oscope_adc_zero_avg (HW average 1024), BNC shorted, total mean -6.981 codes.
+- Recorded in calib.h `cal_zero_offset_codes[]` (record only, not applied). oscope_adc_zero_avg switched to
+  range 2 (/5 x1, 10 Vpp) to measure that range next; offsets expected to differ per range.
+
+## [2026-12-05 23:35 UTC] calibration | ADC zero offset, range 2 (/5 x1) = +30.404 codes (+297 mV at BNC)
+- User, oscope_adc_zero_avg, BNC shorted. Recorded in calib.h. At the amp input: -13.6 mV (range 4) vs
+  +59.4 mV (range 2): +73 mV across the /5 tap's 160 kohm -> ~0.46 uA ADA4899 bias current (unverified;
+  matches the errata). Predicts ~+4 codes on range 0 (/20, 47.5 kohm).
+
+## [2026-12-05 23:45 UTC] calibration | range 2 (/5 x1, 1.25 V/div) zero offset updated to +30.329 codes
+- User re-measurement (previous +30.404): calib.h uses +30.329; runs agree to ~0.08 code (~0.7 mV at BNC).
+
+## [2026-12-05 23:59 UTC] edit | zero/noise apps: noise floor in dBFS; zero cal applied
+- nf = 20 log10(rms / 362.04 codes) (full-scale sine rms = 512/sqrt(2)); ideal 10-bit = -61.96 dBFS. UART `nf=` +
+  panel. oscope_adc_zero_avg/_noise subtract cal_zero_offset_codes[range] from mean/min/max (APP_ZERO_APPLY_CAL).
+- User HW note: range 2 with the BNC floating reads ~+224 codes (vs +30.3 shorted): bias current into the
+  divider's open-input resistance; magnitude not explained by the simple ~0.46 uA model (open question).
+
+## [2026-12-06 00:05 UTC] HW result | ADC noise floor, range 4 (/1 x1), BNC shorted (logs/oscope_cal.log)
+- oscope_adc_noise, 50 MS/s raw: rms 0.48 codes (0.94 mV), pp 4 codes, ENOB 9.3, nf -57.6 dBFS (ideal 10-bit
+  -62.0 dBFS: 4.4 dB worse). Histogram ~77 % in one code (-7 raw). 2.1 M samples.
+- Zero cal validated: corrected mean -0.12 codes (-0.24 mV); raw -7.09 vs stored -6.981 (avg-mode value): 0.1 code
+  apart (avg-mode rounding vs integer codes). 115 wfm/s, tmo=0 (timeout fix works), vlock lost=0 with the stats pass.
+
+## [2026-12-05 23:30 UTC] edit | wiki sync after the 2026-12-05 HW session
+- Request: fold the day's user-run HW results (log/status bullets) into the pages and make status.md consistent.
+- Why: results had only been appended as bullets; status.md still listed the VGA lock loss and the ADC/DAC apps as open or "not on HW".
+- Did: status.md rewritten by section; video_pipeline (lock-loss root cause + LMB fix), oscope_main_app, vitis_flow (app list, LMB options, `${NOW}` placeholder fixed), analog_front_end, adc_ad9215, dac_ltc2630, errata, microblaze_system (LMB 64 KB, seven_seg now @ 0x0001_0000), dac_awg_arch, custom_ip, overview, index.
+- Findings: wiki said seven_seg @ 0x4000; system_bd.tcl has 0x0001_0000. Self-test / real-ADC / loopback validations are dated only by git commits (7640e87, a95814c, 91d76cb), no time recorded.
+
+## [2026-12-05 23:55 UTC] edit | oscope_main_app zero cal + panel fixes
+- Request: apply the range zero cal in the main app; min/max in volts; panel showed MEASUREMENTS / ACQUISITION twice.
+- Did: calib.h `CAL_ZERO_CODES` (real mode, APP_ZERO_APPLY_CAL) subtracted from the trace, measured volts and trigger text; HW trigger level = APP_TRIG_LEVEL_CODES + round(offset). Panel Min/Max and HW trl in volts.
+- Findings: blank panel rows were skipped (`r++`), so the DAC row appearing after the first draw shifted the layout and left stale headers / a second Uptime. Blank and trailing rows are now cleared; host_sim checks shifted panel == fresh draw (fails on the old code). Not yet run on HW.
+
+## [2026-12-06 00:40 UTC] edit | BD: axi_qspi_flash + axi_gpio_btn (user asked)
+- Did: Vivado batch Tcl on oscope_main_proj (not system_bd.tcl): axi_periph NUM_MI 8 -> 10; M08 axi_qspi_flash (axi_quad_spi 3.2: quad, Spansion, FIFO 256, 1 SS, SCK ratio 4, internal STARTUPE2, AXI4-Lite) @ 0x44A3_0000; M09 axi_gpio_btn @ 0x4001_0000 (ch1 2-bit input -> port btn_tri_i[1:0], ch2 1-bit <- mig init_calib_complete). Clock ui_clk (also ext_spi_clk), peripheral_aresetn. Validated, wrapper regenerated, 0 errors.
+- Ports: qspi_flash_io0_io..io3_io, qspi_flash_ss_io[0:0] (vector), btn_tri_i[1:0].
+- Next: make bitstream, then make bdtcl to update src/bd/system_bd.tcl.
+
+## [2026-12-05 23:58 UTC] build | QSPI boot software side (steps 2-5)
+- Request: implement XDC, image format/packer/host test, qspi_boot bootloader, make boot-image/flash targets.
+- Why: power-on boot from the S25FL128L without JTAG ([plan](sw/qspi_boot.md)).
+- Did: XDC config + pins; boot_image.{h,c}, scripts/pack_app.py, apps/qspi_boot (+ test, 66/66); vitis_common `all_in_lmb`/`heap_size`; Makefile boot-image/flash/flash-app + scripts/flash.tcl.
+- Findings: qspi_boot 16,698 B all in LMB; updatemem works, mmi Big/Little identical output; write_cfgmem SPIx4 needs the new bitstream. Editing vitis_common.py recreated the platform: all apps rebuilt. Nothing run on HW.
+
+## [2026-12-06] validate | QSPI boot on HW (user)
+- Result (user): `make flash` + JP1 Master SPI: power-on boots oscope_main_app from slot 0; BTN0 held during boot boots color_bars from slot 1. Both validated.
+- Open: `make flash-app` not yet run; slots 2/3 free.
+
+## [2026-12-06 00:30 UTC] lint | wiki staleness audit after QSPI boot validation
+- Request: audit agents/ against the repo (git log, Makefile, XDC, system_bd.tcl, app code) and fix stale claims.
+- Why: QSPI boot, the BD change (axi_qspi_flash, axi_gpio_btn) and the main-app zero cal / panel fixes landed; pages still said "plan / HW pending", "BD pending", "zero offsets not applied".
+- Did: qspi_boot (status, BD done, flash use 1.62 MiB bitstream + 56.6/18.4 KB slots, drawio pointer, risks), microblaze_system (M08/M09 peripherals, NUM_MI 10, export date), fpga_pinout (QSPI + BTN pins), vitis_flow (qspi_boot row moved into the app table, flash validated, zero_avg range 2), oscope_main_app (zero cal section, volts panel), status, index, overview.
+- Findings: no timing/utilisation numbers recorded for the 2026-12-06 bitstream; `make flash-app` still unexercised; self-test/real validations are still dated by commit only.

@@ -1,0 +1,214 @@
+// ad9215_capture.rdl: register map of the AD9215 capture / front end controller.
+// Source of truth for the regblock and C header, generated into rdl/out/ (build product).
+// Regenerate with `make regs`.
+//
+// Sample word (AXIS, 16 bit): [15:1] signed sample, left-justified (the 10-bit
+// ADC code sits in [15:6]; averaging fills the lower bits), [0] = overrange in
+// that sample / decimation window. volts = (int16)(w & ~1) / 32768.0 * (FS/2)
+// before AFE scaling and calibration (done in SW, see REC_AFE).
+//
+// Each record is one AXIS packet (16-bit words, little-endian): a 32-byte header,
+// the samples, then a 24-byte trailer. TLAST is on the last trailer word, always.
+// The trailer statistics are computed as the samples stream out (one pass, no
+// pre-scan) and cover exactly the samples sent.
+// Header (32 bytes, fields known when the readout starts):
+//   bytes  0-1   flags: [5:0] AFE, [7:6] DECIM_MODE, [8] AUTO_TRIG, [9] FORCED
+//   bytes  2-3   seq (record number)
+//   bytes  4-7   n_samples requested (PRE_LEN + POST_LEN)
+//   bytes  8-11  pre_len (index of the trigger sample)
+//   bytes 12-19  timestamp (adc_clk cycle of the trigger)
+//   bytes 20-21  DECIM_FACTOR used (sample / peak modes)
+//   byte  22     AVG_COUNT_LOG2 used (average mode)
+//   bytes 23-31  reserved (0)
+// Samples: n_samples words, fewer if aborted (count in the trailer).
+// Trailer (24 bytes):
+//   bytes  0-1   min sample     bytes 2-3   max sample   (signed, bit 0 OR flag
+//                masked; with 0 samples sent min = 0x7FFE > max = 0x8000)
+//   bytes  4-7   overrange sample count
+//   bytes  8-15  sum of samples (signed 64 bit, OR bit masked); average = sum / sent
+//   bytes 16-19  samples actually sent
+//   bytes 20-21  status: [0] COMPLETE, [1] ABORTED, [2] ANY_OR
+//   bytes 22-23  reserved (0)
+// ABORT during the readout: the sample beat already presented is sent, then no
+// more samples; the trailer follows with ABORTED = 1 (an abort during the header
+// lets the header finish, then 0 samples). No REC_DONE, REC_* not updated. ABORT
+// before the readout starts: no packet.
+
+addrmap ad9215_capture_regs {
+    name = "AD9215 capture";
+    desc = "AD9215 ADC capture, trigger, BRAM record buffer and analog front end control.";
+    default regwidth = 32;
+    default accesswidth = 32;
+    default sw = rw;
+    default hw = r;
+
+    reg {
+        name = "ID";
+        field { sw = r; hw = na; } ID[31:0] = 32'hAD92_1501;
+    } ID @ 0x00;
+
+    reg {
+        name = "Capture parameters";
+        field { sw = r; hw = w; desc = "log2 of the record buffer depth in samples"; } DEPTH_LOG2[4:0];
+    } PARAMS @ 0x04;
+
+    reg {
+        name = "Control";
+        field { singlepulse; desc = "Arm one acquisition (ignored while one is in progress)."; } ARM[0:0] = 0;
+        field { singlepulse; desc = "Abort the acquisition and any readout in progress."; } ABORT[1:1] = 0;
+        field { singlepulse; desc = "Force a trigger now (after the pre-trigger fill)."; } FORCE_TRIG[2:2] = 0;
+        field { desc = "Re-arm automatically after each record has been read out."; } CONTINUOUS[3:3] = 0;
+        field { desc = "Enable the low-Z clamp: after LOWZ_CLAMP_OR_COUNT consecutive overrange ADC samples, hardware closes the 50 ohm relay (sets ERR_STATUS.LOWZ_CLAMP). Default off."; } OHSHIT_LOWZ_CLAMP[4:4] = 0;
+    } CTRL @ 0x08;
+
+    reg {
+        name = "Status";
+        field { sw = r; hw = w; desc = "Acquisition state: 0 IDLE, 1 FILL, 2 WAIT_FOR_TRIGGER, 3 POST, 4 DONE (readout; returns to IDLE/FILL automatically after TLAST)"; } ACQ_STATE[2:0];
+        field { sw = r; hw = w; desc = "ADC out of power-down and wake time elapsed"; } ADC_READY[3:3];
+        field { sw = r; hw = w; desc = "Relay settle timer running (started by any AFE write or the low-Z clamp)"; } AFE_SETTLING[4:4];
+        field { sw = r; hw = w; desc = "ARM accepted, waiting for ADC ready / AFE settle"; } ARM_PENDING[5:5];
+        field { sw = r; hw = w; desc = "Acquisition or readout in progress"; } BUSY[6:6];
+    } STATUS @ 0x0C;
+
+    reg {
+        name = "Interrupt status (write 1 to clear)";
+        field { onwrite = woclr; hwset; desc = "Record read out completely (TLAST sent)"; } REC_DONE[0:0] = 0;
+        field { onwrite = woclr; hwset; desc = "Trigger occurred"; } TRIG[1:1] = 0;
+        field { onwrite = woclr; hwset; desc = "Record contained overrange samples"; } OVR[2:2] = 0;
+        field { sw = r; hw = w; desc = "Any ERR_STATUS bit set (clear via ERR_STATUS)"; } ERR[3:3];
+    } IRQ_STATUS @ 0x10;
+
+    reg {
+        name = "Interrupt enable";
+        field {} REC_DONE[0:0] = 0;
+        field {} TRIG[1:1] = 0;
+        field {} OVR[2:2] = 0;
+        field {} ERR[3:3] = 0;
+    } IRQ_ENABLE @ 0x14;
+
+    reg {
+        name = "ADC control";
+        field { desc = "Drive AD9215 PDWN high (standby). Starts the wake timer when cleared."; } PDWN[0:0] = 0;
+        field { desc = "1: ADC outputs offset binary, invert MSB to get two's complement. 0: ADC outputs two's complement (rev A board as assembled, HW-verified 2026-12-05)"; } OFFSET_BIN[1:1] = 0;
+    } ADC_CTRL @ 0x18;
+
+    reg {
+        name = "ADC wake time";
+        field { desc = "aclk cycles from PDWN low to ADC_READY (datasheet: ~7 ms)"; } ACLK_CYCLES[31:0] = 32'd700000;
+    } WAKE_CYCLES @ 0x1C;
+
+    reg {
+        name = "Analog front end relays";
+        field { swmod; desc = "Gain select (GAIN_CTL1:0)"; } GAIN[1:0] = 0;
+        field { swmod; desc = "Attenuator relays K1:K0"; } ATTEN[3:2] = 0;
+        field { swmod; desc = "50 ohm termination relay"; } K_50OHM[4:4] = 0;
+        field { swmod; desc = "AC coupling relay, active low"; } K_ACCPL_N[5:5] = 0;
+    } AFE @ 0x20;
+
+    reg {
+        name = "Relay settle time";
+        field { desc = "aclk cycles after any AFE register write (or a low-Z clamp event) before an acquisition may start"; } ACLK_CYCLES[31:0] = 32'd500000;
+    } SETTLE_CYCLES @ 0x24;
+
+    reg {
+        name = "Decimation";
+        field { desc = "0 sample, 1 average (2^AVG_COUNT_LOG2 samples), 2 peak detect (min,max pair per DECIM_FACTOR samples)"; } DECIM_MODE[1:0] = 0;
+        field { desc = "Average length = 2^AVG_COUNT_LOG2 (0..10)"; } AVG_COUNT_LOG2[7:4] = 0;
+        field { desc = "Decimation factor for sample / peak modes (0 and 1 = no decimation; peak needs >= 2)"; } DECIM_FACTOR[31:16] = 0;
+    } DECIM @ 0x28;
+
+    reg {
+        name = "Trigger config";
+        field { desc = "0 level on samples, 1 external trig_in, 2 software only (FORCE_TRIG)"; } SOURCE[1:0] = 0;
+        field { desc = "0 rising, 1 falling, 2 either"; } SLOPE[3:2] = 0;
+        field { desc = "Auto mode: force a trigger after AUTO_TIMEOUT samples without one"; } AUTO[4:4] = 0;
+    } TRIG_CFG @ 0x2C;
+
+    reg {
+        name = "Trigger level";
+        field { desc = "Level, same scale as the sample word (signed, Q15)"; } LEVEL_Q15[15:0] = 0;
+        field { desc = "Hysteresis (unsigned, Q15): signal must go this far past the level to re-arm the edge detector"; } HYSTERESIS_Q15[31:16] = 16'd256;
+    } TRIG_LEVEL @ 0x30;
+
+    reg { name = "Pre-trigger samples (default: half the record)";  field {} NUM_SAMPLES[31:0] = 32'd2048; } PRE_LEN  @ 0x34;
+    reg { name = "Post-trigger samples (includes the trigger sample, >= 1)"; field {} NUM_SAMPLES[31:0] = 32'd2048; } POST_LEN @ 0x38;
+    reg { name = "Holdoff: samples after arming before a trigger is accepted (in addition to PRE_LEN)"; field {} NUM_SAMPLES[31:0] = 0; } HOLDOFF @ 0x3C;
+    reg { name = "Auto trigger timeout (samples)"; field {} NUM_SAMPLES[31:0] = 32'd100000; } AUTO_TIMEOUT @ 0x40;
+
+    reg {
+        name = "Error status (sticky, write 1 to clear)";
+        field { onwrite = woclr; hwset; desc = "ARM rejected: PRE_LEN + POST_LEN > depth or POST_LEN = 0"; } CFG[0:0] = 0;
+        field { onwrite = woclr; hwset; desc = "ARM rejected: DECIM invalid (peak with DECIM_FACTOR < 2, AVG_COUNT_LOG2 > 10, reserved DECIM_MODE)"; } DECIM_CFG[1:1] = 0;
+        field { onwrite = woclr; hwset; desc = "ARM ignored: acquisition or readout already in progress"; } ARM_BUSY[2:2] = 0;
+        field { onwrite = woclr; hwset; desc = "AFE written during an acquisition (record AFE tag may not match the data)"; } AFE_WRITE[3:3] = 0;
+        field { onwrite = woclr; hwset; desc = "Low-Z clamp fired: 50 ohm relay forced closed while this bit is set; write 1 to release"; } LOWZ_CLAMP[4:4] = 0;
+    } ERR_STATUS @ 0x44;
+
+    reg {
+        name = "Low-Z clamp threshold";
+        field { desc = "Consecutive overrange ADC samples (full rate, before decimation) that fire the clamp"; } NUM_OR_SAMPLES[15:0] = 16'd64;
+    } LOWZ_CLAMP_OR_COUNT @ 0x48;
+
+    // ---- results of the last complete record (valid when IRQ_STATUS.REC_DONE) ----
+    // Updated at the end of each complete readout (not on abort); MIN / MAX /
+    // NUM_OR_SAMPLES are copies of the record trailer values.
+    reg { name = "Record length"; desc = "n_samples of the last complete record (header bytes 4-7)."; field { sw = r; hw = w; } NUM_SAMPLES[31:0]; } REC_LEN @ 0x50;
+    reg { name = "Trigger timestamp low (sample clock cycles since reset)"; field { sw = r; hw = w; } TIMESTAMP[31:0]; } REC_TS_LO @ 0x54;
+    reg { name = "Trigger timestamp high"; field { sw = r; hw = w; } TIMESTAMP[31:0]; } REC_TS_HI @ 0x58;
+    reg {
+        name = "Record AFE setting and trigger flags";
+        field { sw = r; hw = w; desc = "AFE register value latched at arm"; } AFE[5:0];
+        field { sw = r; hw = w; desc = "Trigger came from the auto timeout"; } AUTO_TRIG[8:8];
+        field { sw = r; hw = w; desc = "Trigger came from FORCE_TRIG"; } FORCED[9:9];
+        field { sw = r; hw = w; desc = "DECIM.DECIM_MODE used"; } DECIM_MODE[13:12];
+    } REC_INFO @ 0x5C;
+    reg {
+        name = "Record min / max sample";
+        desc = "Copy of the trailer min / max (signed sample words, OR bit masked) of the last complete record.";
+        field { sw = r; hw = w; desc = "Trailer min sample"; } MIN[15:0];
+        field { sw = r; hw = w; desc = "Trailer max sample"; } MAX[31:16];
+    } REC_MINMAX @ 0x60;
+    reg { name = "Overrange samples in record"; desc = "Copy of the trailer overrange sample count of the last complete record."; field { sw = r; hw = w; } NUM_OR_SAMPLES[31:0]; } REC_OVR_COUNT @ 0x64;
+    reg { name = "Records completed since reset"; field { sw = r; hw = w; } NUM_RECORDS[31:0]; } REC_COUNT @ 0x68;
+
+    // ---- test source (adc_clk, after offset-binary conversion, before decimation) ----
+    // Output = sat10(OFFSET_CODES + PEAK_AMPLITUDE_CODES * wave) for the legacy DDS
+    // patterns (3-6), wave in [-1, +1]. Waveform generator (8-10):
+    // sat10(OFFSET_CODES + floor(PEAK_TO_PEAK_CODES / 2 * wave + 1/2)), so square /
+    // triangle span exactly PEAK_TO_PEAK_CODES (full scale without clipping: P2P 1023,
+    // OFFSET -1). OR is set on exactly the samples that saturate. All DDS patterns share
+    // one phase accumulator: f_out = PHASE_INCREMENT * f_adc / 2^32 (resolution 11.6 mHz
+    // at 50 MHz, up to f_adc / 2 at 2^31; frequency changes are phase-continuous).
+    // Patterns 1, 2 and 7 ignore amplitude / offset. Test-source OR does not fire the low-Z clamp (that
+    // counts the raw ADC OR pin). Config is live (not snapshotted at ARM).
+    reg {
+        name = "Test source control";
+        field { desc = "Sample source: 0 ADC passthrough, 1 constant CONSTANT_CODE, 2 ramp (+1 code per sample, wraps), 3 sawtooth, 4 square, 5 triangle, 6 sine (ROM), 7 PRBS-15 (10 new bits per sample), 8 square with duty (TEST_DUTY), 9 triangle, 10 sine (1024-entry quarter-wave table, 12 phase bits), 11-15 reserved (= ADC passthrough). 3-6 use the DDS phase accumulator, TEST_AMPLITUDE and TEST_DC.OFFSET_CODES; 8-10 the same accumulator, TEST_P2P and TEST_DC.OFFSET_CODES."; } PATTERN_SELECT[3:0] = 0;
+    } TEST_CTRL @ 0x80;
+
+    reg {
+        name = "Test source DDS phase increment";
+        field { desc = "Phase accumulator increment per adc_clk cycle: f_out = PHASE_INCREMENT * f_adc / 2^32 (patterns 3-6, 8-10); 0 = DC (phase frozen), 2^31 = f_adc / 2"; } PHASE_INCREMENT[31:0] = 0;
+    } TEST_PHASE_INC @ 0x84;
+
+    reg {
+        name = "Test source amplitude";
+        field { desc = "Peak amplitude in ADC codes (unsigned; 0..511 stays in range, larger values saturate and set OR)"; } PEAK_AMPLITUDE_CODES[11:0] = 12'd256;
+    } TEST_AMPLITUDE @ 0x88;
+
+    reg {
+        name = "Test source DC levels";
+        field { desc = "Offset added to the DDS patterns, in ADC codes (two's complement, 12 bit)"; } OFFSET_CODES[11:0] = 0;
+        field { desc = "Output code of pattern 1 (two's complement, 10 bit)"; } CONSTANT_CODE[25:16] = 0;
+    } TEST_DC @ 0x8C;
+
+    reg {
+        name = "Test waveform peak-to-peak";
+        field { desc = "Peak-to-peak amplitude of patterns 8-10 in ADC codes (unsigned). Square / triangle: high = OFFSET + ceil(P2P/2), low = OFFSET - floor(P2P/2); values past -512..511 saturate and set OR"; } PEAK_TO_PEAK_CODES[10:0] = 11'd512;
+    } TEST_P2P @ 0x90;
+
+    reg {
+        name = "Test square wave duty cycle";
+        field { desc = "Pattern 8: output high while phase[31:16] < HIGH_FRACTION_Q16 (high first in each period). Duty = value / 65536: 0 always low, >= 65536 always high"; } HIGH_FRACTION_Q16[16:0] = 17'd32768;
+    } TEST_DUTY @ 0x94;
+};

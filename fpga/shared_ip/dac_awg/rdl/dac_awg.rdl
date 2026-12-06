@@ -1,0 +1,147 @@
+// dac_awg.rdl: register map of the LTC2630 arbitrary waveform generator (dac_awg).
+// Source of truth for the regblock, C header and testbench register package, generated
+// into rdl/out/ (build product, `make regs`). Architecture: agents/rtl/dac_awg_arch.md.
+//
+// Everything runs on aclk (the AXI clock). Per sample tick:
+//   s     = source value, signed Q15 (-1.0 .. +1.0): DC_VALUE, wavetable[phase] or AXIS word
+//   code  = sat12(OFFSET.CODE + round(s * GAIN.GAIN_Q13 / 2^17))      (CLIP when saturated)
+//   frame = LTC2630 command 0011 (write and update) with code, sent over SPI
+// GAIN_Q13 = 8192 (1.0) maps s = +-1.0 to +-2048 codes (the whole DAC span); negative inverts.
+// Not RUNNING (ENABLE = 0, or a burst finished): the core holds the idle code
+// sat12(OFFSET.CODE) (s = 0) on the DAC; it sends it after reset (power-up level) and
+// whenever it changes. After reset the core first selects the VCC reference (0111, DAC_CFG
+// reset value), then sends the idle code. Board (rev A), VCC reference (intended design):
+// V_out = DAC_VDD * (2 * code/4096 - 1) = -3.3 .. +3.3 V, 0 V at code 2048.
+// (Internal 2.5 V reference: V_out = 2 * code/4096 * 2.5 V - 3.3 V, 0 V at ~2703.)
+//
+// Sample pacer: fs = f_aclk * RATE_INC / 2^32; the first sample is sent right after
+// ENABLE rises or RESTART. One SPI frame takes (2*24 + 1) * HALF_PERIOD + CS_GAP aclk
+// cycles; a faster pacer drops samples (OVERRUN, the newest sample wins).
+// DDS (SOURCE 1): sample k plays wavetable[(PHASE_OFFSET + k * PHASE_INC) >> (32 - WT_DEPTH_LOG2)],
+// f_out = fs * PHASE_INC / 2^32. SYNC output = 1 while the phase of the sample on the
+// DAC is in the first half of the period (bit 31 = 0).
+
+addrmap dac_awg_regs {
+    name = "DAC AWG";
+    desc = "LTC2630 waveform generator: sample pacer, DDS wavetable, AXIS stream input, gain/offset, SPI.";
+    default regwidth = 32;
+    default accesswidth = 32;
+    default sw = rw;
+    default hw = r;
+
+    reg {
+        name = "ID";
+        field { sw = r; hw = na; } ID[31:0] = 32'hDAC2_6301;
+    } ID @ 0x00;
+
+    reg {
+        name = "Core parameters";
+        field { sw = r; hw = w; desc = "log2 of the wavetable depth (entries)"; } WT_DEPTH_LOG2[4:0];
+    } PARAMS @ 0x04;
+
+    reg {
+        name = "Control";
+        field { desc = "Run the sample pacer (rising edge restarts like RESTART). 0: hold the idle code."; } ENABLE[0:0] = 0;
+        field { desc = "Sample source: 0 DC_VALUE, 1 DDS wavetable, 2 AXIS stream, 3 reserved (= DC_VALUE)"; } SOURCE[2:1] = 0;
+        field { singlepulse; desc = "Restart: phase = PHASE_OFFSET, burst count 0, BURST_DONE cleared, pacer reset, first sample now"; } RESTART[4:4] = 0;
+    } CTRL @ 0x08;
+
+    reg {
+        name = "Status";
+        field { sw = r; hw = w; desc = "Pacer running (ENABLE and burst not finished)"; } RUNNING[0:0];
+        field { sw = r; hw = w; desc = "Burst finished (cleared by RESTART or a new ENABLE)"; } BURST_DONE[1:1];
+        field { sw = r; hw = w; desc = "SPI frame in progress"; } SPI_BUSY[2:2];
+        field { sw = r; hw = w; desc = "The DAC is in power-down (command 0100 sent)"; } DAC_PDOWN[3:3];
+        field { sw = r; hw = w; desc = "The DAC uses VCC as reference (command 0111 sent)"; } DAC_REF_VCC[4:4];
+    } STATUS @ 0x0C;
+
+    reg {
+        name = "Interrupt status (write 1 to clear)";
+        field { onwrite = woclr; hwset; desc = "Burst finished"; } BURST_DONE[0:0] = 0;
+        field { onwrite = woclr; hwset; desc = "Stream mode: no AXIS word at a sample tick (last value held)"; } UNDERFLOW[1:1] = 0;
+        field { onwrite = woclr; hwset; desc = "A sample was dropped: the pacer is faster than the SPI frame rate"; } OVERRUN[2:2] = 0;
+        field { onwrite = woclr; hwset; desc = "A code saturated at 0 or 4095"; } CLIP[3:3] = 0;
+    } IRQ_STATUS @ 0x10;
+
+    reg {
+        name = "Interrupt enable";
+        field {} BURST_DONE[0:0] = 0;
+        field {} UNDERFLOW[1:1] = 0;
+        field {} OVERRUN[2:2] = 0;
+        field {} CLIP[3:3] = 0;
+    } IRQ_ENABLE @ 0x14;
+
+    reg {
+        name = "Sample rate";
+        field { desc = "Pacer increment per aclk cycle: fs = f_aclk * RATE_INC / 2^32 (0 = no new samples). Default ~1 MS/s at 87.504375 MHz"; } RATE_INC[31:0] = 32'd49082886;
+    } RATE_INC @ 0x18;
+
+    reg {
+        name = "DDS phase increment";
+        field { desc = "Phase step per sample: f_out = fs * PHASE_INC / 2^32"; } PHASE_INC[31:0] = 0;
+    } PHASE_INC @ 0x1C;
+
+    reg {
+        name = "DDS start phase";
+        field { desc = "Phase of the first sample after ENABLE / RESTART"; } PHASE[31:0] = 0;
+    } PHASE_OFFSET @ 0x20;
+
+    reg {
+        name = "Burst length";
+        field { desc = "DDS: stop after this many phase wraps (0 = run forever). Sets BURST_DONE, then holds the idle code"; } NUM_WRAPS[31:0] = 0;
+    } BURST_COUNT @ 0x24;
+
+    reg {
+        name = "DC source value";
+        field { desc = "Source value of SOURCE 0 (signed Q15)"; } VALUE_Q15[15:0] = 0;
+    } DC_VALUE @ 0x28;
+
+    reg {
+        name = "Gain";
+        field { desc = "Signed: code delta = round(s * GAIN_Q13 / 2^17); 8192 = s +-1.0 to +-2048 codes"; } GAIN_Q13[17:0] = 18'd8192;
+    } GAIN @ 0x2C;
+
+    reg {
+        name = "Offset";
+        field { desc = "DAC code at s = 0 (also the idle / power-up code). 2048 = 0 V at AOUT (VCC reference)"; } CODE[11:0] = 12'd2048;
+    } OFFSET @ 0x30;
+
+    reg {
+        name = "DAC configuration";
+        field { desc = "Reference: 1 VCC = DAC_VDD (command 0111, sent after reset: the board's +-3.3 V range), 0 internal 2.5 V (command 0110, the DAC's own power-on default)"; } REF_VCC[0:0] = 1;
+        field { desc = "1: power the DAC down (command 0100, output 200k to GND) and send no updates; 0: resume (the next update powers it up)"; } PDOWN[1:1] = 0;
+    } DAC_CFG @ 0x34;
+
+    reg {
+        name = "SPI timing";
+        field { desc = "aclk cycles per SCK half period (0 acts as 1). 1 = 43.75 MHz SCK at 87.5 MHz (LTC2630 max 50 MHz, >= 9 ns high / low)"; } HALF_PERIOD[7:0] = 8'd1;
+        field { desc = "aclk cycles CS/LD stays high between frames (0 acts as 1; LTC2630 t5 >= 10 ns)"; } CS_GAP[15:8] = 8'd2;
+    } SPI_CFG @ 0x38;
+
+    reg {
+        name = "Wavetable address";
+        field { hw = rw; we; desc = "Wavetable entry accessed by WT_DATA; increments (wraps) after every WT_DATA read or write"; } ADDR[15:0] = 0;
+    } WT_ADDR @ 0x3C;
+
+    external reg {
+        name = "Wavetable data";
+        field { hw = rw; desc = "Entry WT_ADDR (signed Q15). Writes are allowed while playing"; } VALUE_Q15[15:0];
+    } WT_DATA @ 0x40;
+
+    reg {
+        name = "Last frame sent";
+        field { sw = r; hw = w; desc = "Code of the last update frame"; } CODE[11:0];
+        field { sw = r; hw = w; desc = "Command of the last frame"; } CMD[15:12];
+    } LAST_FRAME @ 0x44;
+
+    reg {
+        name = "Frames sent since reset";
+        field { sw = r; hw = w; } NUM_FRAMES[31:0];
+    } FRAME_COUNT @ 0x48;
+
+    reg {
+        name = "Error counts since reset (saturating)";
+        field { sw = r; hw = w; desc = "Samples dropped (OVERRUN events)"; } OVERRUN[15:0];
+        field { sw = r; hw = w; desc = "Stream underflows"; } UNDERFLOW[31:16];
+    } ERR_COUNT @ 0x4C;
+};

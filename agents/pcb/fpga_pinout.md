@@ -1,7 +1,7 @@
 ---
 title: FPGA Pinout & Banks
 area: pcb
-updated: 2026-11-25
+updated: 2026-12-06 00:30 UTC
 sources: [fpga/oscope_main/src/constraints/oscope_main.xdc, board/pinout/, board/scripts/]
 ---
 # FPGA pinout (XC7A50T-FTG256)
@@ -26,8 +26,22 @@ Different projects have different `main.xdc` (7 variants); periph_test adds VGA 
 DDR3 is on bank 15 (see [DDR3](ddr3_layout.md)); banks 14/34/35 are LVCMOS33.
 
 Unified constraints: `fpga/oscope_main/src/constraints/oscope_main.xdc` (video, 7-seg, UART,
-ADC `A3,A2,B1,B2,C1,C2,D1,E2,E1,F2` + OR `B5`, relays `C6,A5,A7,C7,B6,B7`).
-> [!unverified] ADC sample-clock pin unknown; not in any archived XDC.
+ADC `A3,A2,B1,B2,C1,C2,D1,E2,E1,F2` + OR `B5`, sample clock `adc_clk_out` B4, `adc_pdwn` A4,
+relays `C6,A5,A7,C7,B6,B7`). Bank-35 ADC/AFE ports get a per-port IOSTANDARD after their
+PACKAGE_PINs (the `get_iobanks` lines run before any port is placed: DRC NSTD-1).
+
+VGA (bank 14, checked vs schematic 2026-11-27): `vid_out_hsync` P14 (HSYNC, R21 -> J1.13),
+`vid_out_vsync` P15 (VSYNC, R22 -> J1.14), `vga_clk` N9 (VGA_CLK, R1 -> ADV7125 CLOCK),
+`vid_out_color[23:16]` = R7..R0 (T14 = R7), `[15:8]` = G, `[7:0]` = B (N11 = B0).
+
+## QSPI config flash + boot buttons (checked 2026-12-06 00:30 UTC against `oscope_main.xdc` lines 89-112 and [QSPI boot](../sw/qspi_boot.md); HW-validated by the user 2026-12-06)
+| Signal | Pin | Notes |
+|---|---|---|
+| `qspi_flash_io0_io` .. `io3_io` | J13, J14, K15, K16 | U4 S25FL128L D00..D03 (bank 14, LVCMOS33); io2/io3 PULLUP |
+| `qspi_flash_ss_io[0]` | L12 | FCS_B, PULLUP; 1-bit vector port |
+| flash CCLK | E8 | dedicated, driven via STARTUPE2 (no port) |
+| `btn_tri_i[0]` / `[1]` | D5 / D6 | BTN0 / BTN1, bank 35 LVCMOS33, active high (4k7 pull-down) |
+Bitstream properties in the XDC: `CONFIG_VOLTAGE 3.3`, `CFGBVS VCCO`, `SPI_BUSWIDTH 4`, `CONFIGRATE 33`, `GENERAL.COMPRESS TRUE`. JP1 must select Master SPI (M[2:0] = 001) to boot from flash.
 
 ## Known issues
 - BTN0/BTN1 physically swapped, too close together ([errata](errata.md)).
