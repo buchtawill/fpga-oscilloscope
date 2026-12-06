@@ -1,0 +1,53 @@
+from lib import *
+d=Dia('05_memory_map',1850,1640)
+PA=d.PA; P=d.P
+d.text('t',40,8,1400,28,H('Memory maps: QSPI flash and MicroBlaze V address space'),fs=16)
+# boot flowchart
+d.box('fc',30,50,350,640,H('How it boots'),'grey',cont=True)
+def S(id,x,y,w,h,t,k='grey',**kw): d.box(id,x,y,w,h,H(None,t),k,fs=12,**kw)
+S('pw',50,90,180,44,'Power on','white',shape='ellipse')
+S('cfg',50,170,180,50,'FPGA configures from QSPI flash','blue')
+S('bl',50,255,180,50,'qspi_boot starts from BRAM','yellow')
+S('btn',50,340,180,50,'Slot = {BTN1, BTN0}','yellow')
+S('ld',50,425,180,50,'Copy slot image to DDR3','yellow')
+S('ok',80,505,120,80,'CRC OK?','white',shape='rhombus')
+S('s0',250,505,110,80,'Slot 0?','white',shape='rhombus')
+S('jmp',50,620,180,50,'Jump to app','yellow')
+S('halt',250,620,110,50,'Halt (error on 7-seg)','grey')
+c='#555555'
+for a,b in [('pw','cfg'),('cfg','bl'),('bl','btn'),('btn','ld'),('ld','ok')]:
+    d.edge(a,PA(a,'b',140),b,PA(b,'t',140),'',color=c)
+d.edge('ok',PA('ok','b',140),'jmp',PA('jmp','t',140),'yes',color=c)
+d.edge('ok',PA('ok','r',545),'s0',PA('s0','l',545),'no',color=c)
+d.edge('s0',PA('s0','b',305),'halt',PA('halt','t',305),'yes',color=c)
+d.edge('s0',PA('s0','t',305),'ld',PA('ld','r',450),'no: try 0',via=[(305,450)],color=c)
+# flash, high addresses at top
+d.box('fl',40,940,330,630,H('QSPI flash (16 MB)'),'purple',cont=True)
+d.box('f_fr',60,990,290,80,H('0x80_0000 - 0xFF_FFFF','free'),'white',fs=11,dashed=True)
+d.box('f_s3',60,1080,290,60,H('0x70_0000  slot 3','free'),'white',fs=11,dashed=True)
+d.box('f_s2',60,1150,290,60,H('0x60_0000  slot 2','free'),'white',fs=11,dashed=True)
+d.box('f_s1',60,1220,290,80,H('0x50_0000  slot 1','color_bars'),'yellow',fs=11)
+d.box('f_s0',60,1320,290,80,H('0x40_0000  slot 0','oscope_main_app'),'yellow',fs=11)
+d.box('f_bit',60,1430,290,120,H('0x00_0000','bitstream + bootloader'),'blue',fs=11)
+# MicroBlaze map, high addresses at top
+d.box('mb',560,60,900,1560,H('MicroBlaze V address space'),'grey',cont=True)
+d.box('dram',580,100,860,610,H('DDR3, 256 MB: 0x8000_0000 - 0x8FFF_FFFF'),'purple',cont=True)
+d.box('d_fr',600,140,820,100,H('0x8204_0000 - 0x8FFF_FFFF','free'),'white',fs=11,dashed=True)
+d.box('d_rb',600,250,820,60,H('0x8202_0000  ADC record buffer B'),'blue',fs=11)
+d.box('d_ra',600,320,820,60,H('0x8200_0000  ADC record buffer A'),'blue',fs=11)
+d.box('d_bg',600,390,820,70,H('0x8180_0000  background copy'),'green',fs=11)
+d.box('d_fb',600,470,820,70,H('0x8100_0000  framebuffer'),'green',fs=11)
+d.box('d_f1',600,550,820,40,H('free'),'white',fs=11,dashed=True)
+d.box('d_app',600,600,820,90,H('0x8000_0000  app code + data'),'yellow',fs=11)
+d.box('gap',580,730,860,50,H('0x44A4_0000 - 0x7FFF_FFFF  unmapped'),'white',fs=11,dashed=True)
+d.box('perc',580,800,860,580,H('Peripherals (AXI4-Lite)'),'blue',cont=True)
+per=[('0x0001_0000','axi_seven_seg'),('0x4000_0000','axi_gpio_vid'),('0x4001_0000','axi_gpio_btn'),('0x4060_0000','axi_uartlite_0'),('0x4120_0000','axi_intc_0'),('0x41E0_0000','axi_dma_adc'),('0x44A0_0000','axi_vdma_0'),('0x44A1_0000','ad9215_capture_0'),('0x44A2_0000','dac_awg_0'),('0x44A3_0000','axi_qspi_flash')]
+for i,(a,n) in enumerate(reversed(per)):
+    d.box('pr%d'%i,600,840+i*52,820,44,H(None,a+'   '+n),'blue',fs=11)
+d.box('lram',580,1410,860,160,H('LMB BRAM, 64 KB'),'purple',cont=True)
+d.box('lmb',600,1450,820,100,H('0x0000_0000','bootloader, then app hot data + stack'),'yellow',fs=11)
+d.edge('f_bit',PA('f_bit','r',1500),'lmb',PA('lmb','l',1500),'BRAM init',color='#6c8ebf',w=3)
+d.edge('f_s0',PA('f_s0','r',1360),'d_app',PA('d_app','l',670),'copy',via=[(480,1360),(480,670)],color='#d6b656',w=3,lrel=-0.6)
+d.edge('f_s1',PA('f_s1','r',1260),'d_app',PA('d_app','l',645),'copy',via=[(430,1260),(430,645)],color='#d6b656',w=3,lrel=-0.6)
+legend(d,1490,100,['blue','yellow','green','purple','grey','white'])
+save(d,'05_memory_map.drawio')
