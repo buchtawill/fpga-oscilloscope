@@ -1,7 +1,7 @@
 from lib import *
 d=Dia('05_memory_map',1850,1640)
 PA=d.PA; P=d.P
-d.text('t',40,8,1400,28,H('Memory maps: QSPI flash and MicroBlaze V address space (high addresses at top, not to scale)'),fs=16)
+d.text('t',40,8,1400,28,H('Memory maps: QSPI flash and MicroBlaze V address space'),fs=16)
 # boot flowchart
 d.box('fc',30,50,350,640,H('How it boots'),'grey',cont=True)
 def S(id,x,y,w,h,t,k='grey',**kw): d.box(id,x,y,w,h,H(None,t),k,fs=12,**kw)

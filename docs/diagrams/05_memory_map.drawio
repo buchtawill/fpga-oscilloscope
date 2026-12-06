@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
-        <mxCell id="t" value="&lt;b&gt;Memory maps: QSPI flash and MicroBlaze V address space (high addresses at top, not to scale)&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="40" y="8" width="1400" height="28" as="geometry"/></mxCell>
+        <mxCell id="t" value="&lt;b&gt;Memory maps: QSPI flash and MicroBlaze V address space&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="40" y="8" width="1400" height="28" as="geometry"/></mxCell>
         <mxCell id="fc" value="&lt;b&gt;How it boots&lt;/b&gt;" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fontSize=14;strokeWidth=2;fillColor=none;strokeColor=#666666;dashed=1;dashPattern=6 4;verticalAlign=top;align=left;spacingLeft=10;spacingRight=10;spacingTop=4;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="30" y="50" width="350" height="640" as="geometry"/></mxCell>
         <mxCell id="pw" value="Power on" style="ellipse;rounded=0;arcSize=6;whiteSpace=wrap;html=1;fontSize=14;strokeWidth=1.5;fillColor=#ffffff;strokeColor=#666666;align=center;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="50" y="90" width="180" height="44" as="geometry"/></mxCell>
         <mxCell id="cfg" value="FPGA configures from QSPI flash" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=14;strokeWidth=1.5;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="50" y="170" width="180" height="50" as="geometry"/></mxCell>
