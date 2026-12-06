@@ -12,28 +12,35 @@ PAL = {
  'white':  ('#ffffff','#666666'),   # external pins / plain
 }
 LOOP = '#cc0099'
-def H(title=None, *lines):
+FB = 2   # global font bump (px) added to every box, text, title and edge label
+def H(title=None, *lines, ts=None):
     parts=[]
-    if title: parts.append('<b>%s</b>'%escape(title))
+    if title: parts.append(('<b><font style="font-size:%dpx">%s</font></b>'%(ts+FB,escape(title))) if ts else '<b>%s</b>'%escape(title))
     for l in lines: parts.append(escape(l))
     return '<br>'.join(parts)
 def A(s): return escape(s, {'"':'&quot;'})
 class Dia:
-    def __init__(s, name, w, h):
+    def __init__(s, name, w, h, sy=1.0):   # sy: vertical squish factor applied to every y / height
+        s.sy=sy; h=round(h*sy)
         s.name=name; s.w=w; s.h=h; s.cells=[]; s.boxes={}; s.edges=[]; s.n=1
     def nid(s): s.n+=1; return 'c%d'%s.n
-    def box(s, id, x,y,w,h, html, kind='blue', cont=False, fs=12, dashed=False, parent=None, align='center', va='middle', bold=False, shape='rounded', stroke=None, calign='left'):
+    def box(s, id, x,y,w,h, html, kind='blue', cont=False, fs=12, dashed=False, parent=None, align='center', va='middle', bold=False, shape='rounded', stroke=None, calign='left', fill=None, extra=''):
+        y=round(y*s.sy); h=round(h*s.sy); fs+=FB
         f,st = PAL[kind]
         if stroke: st=stroke
-        style = 'rounded=%d;arcSize=%d;whiteSpace=wrap;html=1;fontSize=%d;strokeWidth=%s;'%(1 if shape=='rounded' else 0, 6 if not cont else 2, fs, '2' if cont else '1.5')
+        if fill: f=fill
+        pre = {'rhombus':'rhombus;','ellipse':'ellipse;'}.get(shape,'')
+        style = pre + 'rounded=%d;arcSize=%d;whiteSpace=wrap;html=1;fontSize=%d;strokeWidth=%s;'%(1 if shape=='rounded' else 0, 6 if not cont else 2, fs, '2' if cont else '1.5')
         if cont:
             style += 'fillColor=none;strokeColor=%s;dashed=1;dashPattern=6 4;verticalAlign=top;align=%s;spacingLeft=10;spacingRight=10;spacingTop=4;fontStyle=1;'%(st,calign)
         else:
             style += 'fillColor=%s;strokeColor=%s;align=%s;verticalAlign=%s;'%(f,st,align,va)
             if dashed: style += 'dashed=1;'
+        style += extra
         s.boxes[id]=dict(x=x,y=y,w=w,h=h,cont=cont,html=html,fill=f,stroke=st,fs=fs,dashed=dashed,align=align,calign=calign)
         s.cells.append('<mxCell id="%s" value="%s" style="%s" vertex="1" parent="1"><mxGeometry x="%d" y="%d" width="%d" height="%d" as="geometry"/></mxCell>'%(id,A(html),style,x,y,w,h))
     def text(s, id, x,y,w,h, html, fs=12, align='left', color='#333333', bold=False):
+        y=round(y*s.sy); fs+=FB
         s.texts=getattr(s,'texts',[]); s.texts.append((x,y,w,h,html,fs,bold))
         style='text;html=1;whiteSpace=wrap;align=%s;verticalAlign=top;fontSize=%d;fontColor=%s;%s'%(align,fs,color,'fontStyle=1;' if bold else '')
         s.cells.append('<mxCell id="%s" value="%s" style="%s" vertex="1" parent="1"><mxGeometry x="%d" y="%d" width="%d" height="%d" as="geometry"/></mxCell>'%(id,A(html),style,x,y,w,h))
@@ -46,11 +53,12 @@ class Dia:
         if side=='b': return (b['x']+b['w']*f, b['y']+b['h'])
     def PA(s, id, side, a):   # absolute coordinate along the side
         b=s.boxes[id]
-        if side in 'lr': return (b['x'] if side=='l' else b['x']+b['w'], a)
+        if side in 'lr': return (b['x'] if side=='l' else b['x']+b['w'], round(a*s.sy))
         return (a, b['y'] if side=='t' else b['y']+b['h'])
-    def edge(s, src, p1, tgt, p2, label='', via=(), color='#333333', dashed=False, both=False, w=2, lab_dx=0, lab_dy=0, fs=11, lrel=0.0):
+    def edge(s, src, p1, tgt, p2, label='', via=(), color='#333333', dashed=False, both=False, w=2, lab_dx=0, lab_dy=0, fs=14, lrel=0.0):
         """p1/p2 absolute boundary points (from P/PA)"""
-        sb=s.boxes[src]; tb=s.boxes[tgt]
+        sb=s.boxes[src]; tb=s.boxes[tgt]; fs+=FB
+        via=[(x,round(y*s.sy)) for x,y in via]
         def frac(b,p): return ((p[0]-b['x'])/b['w'], (p[1]-b['y'])/b['h'])
         ex,ey=frac(sb,p1); nx,ny=frac(tb,p2)
         style=('edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;strokeWidth=%s;strokeColor=%s;fontSize=%d;fontColor=#222222;labelBackgroundColor=#ffffff;'
@@ -59,7 +67,7 @@ class Dia:
         pts=''.join('<mxPoint x="%d" y="%d"/>'%(x,y) for x,y in via)
         arr='<Array as="points">%s</Array>'%pts if via else ''
         s.cells.append('<mxCell id="%s" value="%s" style="%s" edge="1" parent="1" source="%s" target="%s"><mxGeometry relative="1" x="%s" as="geometry">%s</mxGeometry></mxCell>'%(id,A(label),style,src,tgt,lrel,arr))
-        s.edges.append(dict(id=id,src=src,tgt=tgt,pts=[p1]+list(via)+[p2],label=label,lrel=lrel,color=color,dashed=dashed,both=both,w=w))
+        s.edges.append(dict(fs=fs,id=id,src=src,tgt=tgt,pts=[p1]+list(via)+[p2],label=label,lrel=lrel,color=color,dashed=dashed,both=both,w=w))
     def xml(s):
         out='<mxfile host="app.diagrams.net" agent="claude" version="24.0.0" type="device">\n  <diagram id="%s" name="%s">\n    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="%d" pageHeight="%d" math="0" shadow="0">\n      <root>\n        <mxCell id="0"/>\n        <mxCell id="1" parent="0"/>\n'%(s.name,A(s.name),s.w,s.h)
         out+=''.join('        '+c+'\n' for c in s.cells)
@@ -85,7 +93,7 @@ class Dia:
                 if p[0]!=q[0] and p[1]!=q[1]: warn.append('NONORTHO edge %s %s->%s seg %s-%s'%(e['id'],e['src'],e['tgt'],p,q))
                 segs.append((e['id'],p,q,e))
                 for bid,b in s.boxes.items():
-                    if b['cont'] or bid in (e['src'],e['tgt']): continue
+                    if b['cont'] or bid in (e['src'],e['tgt']) or contains(bid,e['src']) or contains(bid,e['tgt']): continue
                     x0,x1=sorted((p[0],q[0])); y0,y1=sorted((p[1],q[1]))
                     if x1>b['x']+1 and x0<b['x']+b['w']-1 and y1>b['y']+1 and y0<b['y']+b['h']-1:
                         warn.append('EDGE %s (%s->%s) crosses box %s'%(e['id'],e['src'],e['tgt'],bid))
@@ -96,7 +104,7 @@ class Dia:
                 while half>L[k]: half-=L[k]; k+=1
                 p,q=pts[k],pts[k+1]; t=half/L[k] if L[k] else 0
                 cx,cy=p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t
-                lw=len(e['label'])*6.3+8; lh=18
+                lw=len(e['label'])*e['fs']*0.57+8; lh=e['fs']+8
                 for bid,b in s.boxes.items():
                     if b['cont']: continue
                     if cx+lw/2>b['x'] and cx-lw/2<b['x']+b['w'] and cy+lh/2>b['y'] and cy-lh/2<b['y']+b['h']:
@@ -178,7 +186,20 @@ def render(d, path):
         o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%s" %s marker-end="url(#a)"/>'%(pts,e['color'],e['w'],'stroke-dasharray="8 4"' if e['dashed'] else ''))
         if e['label'] and 'lbl' in e:
             cx,cy,lw,lh=e['lbl']
-            o.append('<rect x="%s" y="%s" width="%s" height="%s" fill="white" opacity="0.9"/><text x="%s" y="%s" font-size="11" text-anchor="middle">%s</text>'%(cx-lw/2,cy-lh/2,lw,lh,cx,cy+4,H_.escape(e['label'])))
+            o.append('<rect x="%s" y="%s" width="%s" height="%s" fill="white" opacity="0.9"/><text x="%s" y="%s" font-size="%d" text-anchor="middle">%s</text>'%(cx-lw/2,cy-lh/2,lw,lh,cx,cy+4,e['fs'],H_.escape(e['label'])))
     o.insert(1,'<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>')
     o.append('</svg>')
     open(path,'w').write('\n'.join(o))
+
+LEGEND = {'blue':'FPGA logic / RTL','orange':'analog','purple':'memory','red':'power','green':'video',
+          'yellow':'CPU / software','grey':'verification / unused','teal':'clock / reset / CDC','white':'external pin',
+          'inst':'instantiated unit'}
+def legend(d, x, y, kinds, vertical=True, step=None, fs=16):
+    """Same colour key on every diagram: kinds = list of PAL keys (+ 'inst')."""
+    step = step or ((fs*2+8) if vertical else 210)
+    d.text('lgh',x,y-fs*2-4,200,fs*2,H('Legend'),fs=fs+1)
+    for i,k in enumerate(kinds):
+        lx,ly = (x, y+i*step) if vertical else (x+i*step, y)
+        if k=='inst': d.box('lg%d'%i,lx,ly,fs*2+4,fs*2-4,'','white',stroke=PAL['blue'][1])
+        else: d.box('lg%d'%i,lx,ly,fs*2+4,fs*2-4,'',k)
+        d.text('lgt%d'%i,lx+fs*2+12,ly-2,step-40 if not vertical else 320,fs*2,LEGEND[k],fs=fs)
