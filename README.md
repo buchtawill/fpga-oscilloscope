@@ -9,19 +9,24 @@ MicroBlaze V (RISC-V) soft CPU, 1080p60 VGA output and an LTC2630 DAC waveform g
 - Project page: https://buchtawill.github.io/fpga_scope.html
 - Writeup: https://buchtawill.github.io/documents/fpga_writeup.pdf
 
-## What works (rev A board)
+## What works
 
 Verified on hardware (details and dates: [`agents/status.md`](agents/status.md)):
-DDR3 (full 256 MB test), 1080p60 VGA, the capture path with a built-in test source and with
-real ADC data, AWG → AOUT → AIN → DDR → screen loopback, ADC zero / noise calibration, and
-power-on boot from QSPI flash.
+- DDR3 (full 256 MB test)
+- 1080p60 VGA
+- The analog front end 
+- The full sample datapath with a built-in test source and with
+real ADC data (50MSPS, higher rate to come)
+- AWG → AOUT → AIN → DDR → screen loopback
+- ADC zero / noise calibration
+- Power-on bitstream and program boot from QSPI flash
 
 ## System
 
 ![Board block diagram](docs/diagrams/01_board_block_diagram.png)
 
 Signal flow: BNC → analog front end (relay ranges, op-amp, diff driver) → AD9215 →
-`ad9215_capture` (trigger, decimation, ring buffer) → AXI DMA → DDR3 → MicroBlaze V
+`ad9215_capture` (test data mux, trigger, decimation, ring buffer) → AXI DMA → DDR3 → MicroBlaze V
 (measure + draw) → VDMA → VGA. The `dac_awg` core drives the AOUT BNC through the LTC2630.
 
 ![FPGA block design](docs/diagrams/02_fpga_block_design.png)
