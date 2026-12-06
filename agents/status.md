@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 23:58 UTC
+updated: 2026-12-06 00:30 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -26,6 +26,8 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
 | AD9215 output format on rev A is **two's complement** (`ADC_CTRL.OFFSET_BIN` reset now 0) | 2026-12-05 21:05 UTC | offset-binary decode read ~-507 codes at 0 V; [ADC](pcb/adc_ad9215.md) |
 | `dac_awg` core + `dac_awg_demo` on AOUT; DAC 0 V code = **2063** (nominal 2048, +15 codes ~ +24 mV) | 2026-12-05 23:00 UTC | user, `awg_zero_output` + Agilent 54622; [DAC output](pcb/dac_ltc2630.md) |
 | ADC zero offsets (BNC shorted, HW average 1024): range 4 (/1 x1) **-6.981 codes** (-13.6 mV), range 2 (/5 x1) **+30.329 codes** (+296 mV at BNC; earlier run +30.404) | 2026-12-05 23:45 UTC | `oscope_adc_zero_avg`, `calib.h`; [front end](pcb/analog_front_end.md) |
+| **QSPI boot**: `make flash` (bitstream + `qspi_boot` in LMB @0x0, slot 0 `oscope_main_app` real @0x400000, slot 1 `color_bars` @0x500000); power-on boots slot 0, BTN0 held boots slot 1; JP1 = Master SPI. Flash use 1.69 MiB of 16 MB. BD has `axi_qspi_flash` @ 0x44A3_0000 + `axi_gpio_btn` @ 0x4001_0000 | 2026-12-06 (time not recorded) | user; [QSPI boot](sw/qspi_boot.md) |
+| `oscope_main_app` zero cal applied (trace, measured volts, trigger text; HW trigger level shifted by the rounded offset), panel Min/Max and HW trl in volts, panel duplicate-row bug fixed (blank/trailing rows cleared); defaults real mode, range 2, 500 us/div, DAC sweep 100 Hz-10 kHz | 2026-12-06 (time not recorded; code checked 2026-12-06 00:30 UTC) | user; [oscope_main_app](sw/oscope_main_app.md) |
 | ADC noise floor, range 4, shorted, 50 MS/s raw: 0.48 codes rms (0.94 mV), pp 4 codes, ENOB 9.3, **-57.6 dBFS** (ideal 10-bit -62.0); zero cal validated (corrected mean -0.12 codes); 115 wfm/s, tmo=0, `vlock lost=0` | 2026-12-06 00:05 UTC (log stamp) | `oscope_adc_noise`, `logs/oscope_cal.log`; [ADC](pcb/adc_ad9215.md) |
 
 ## Built, simulated or synthesized, not yet on hardware
@@ -34,7 +36,7 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
 - AFE relays: ranges 2 and 4 are exercised by the zero-offset runs; ranges 0, 1, 3, 5, the 50 ohm relay and the AC-coupling relay have no measurement yet (as of 2026-12-05 23:30 UTC). Gain per range is still the schematic-derived table (uncalibrated).
 - `color_bar_image` JTAG loader: built, logic tested with a mocked xsdb only; **pending user HW test** (as of 2026-11-30 04:27 UTC). Open: does running-hart DDR access via the MDM work in xsdb, and the JTAG write rate. See [Vitis flow](sw/vitis_flow.md) *JTAG image loader*.
 - Diagnostic app variants (`draw_only`, `no_draw`, `draw_slow*`, `ddr_stress`): built; used for the lock-loss investigation (resolved), kept for reference.
-- Current main bitstream (2026-12-05 21:33 UTC, WNS +0.257 ns, 22,668 LUT, 51 BRAM tiles): LMB 64 KB + `dac_awg_0` @ 0x44A2_0000 (irq/sync unconnected, stream tied off); exercised by the validated runs above.
+- Bitstream of 2026-12-05 21:33 UTC (WNS +0.257 ns, 22,668 LUT, 51 BRAM tiles): LMB 64 KB + `dac_awg_0` @ 0x44A2_0000 (irq/sync unconnected, stream tied off). Superseded by the 2026-12-06 build with `axi_qspi_flash` + `axi_gpio_btn` (HW-validated via QSPI boot; its timing / utilisation not recorded in the wiki, see [MicroBlaze system](rtl/microblaze_system.md)).
 
 ## Open issues
 - **Input bandwidth roll-off above ~100 kHz** on the /20 and /5 ranges (as of 2026-12-05 21:45 UTC): uncompensated 1 Mohm divider RC (likely cause, not verified). User will simulate in LTspice (`attenuator.asc`). Fix = compensated attenuator on rev B. [front end](pcb/analog_front_end.md)
@@ -49,7 +51,7 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
 ## Next steps
 1. **Calibrate the AFE** (user, HW): measure zero offsets for the remaining ranges (0, 1, 3, 5), per-range gain with a known DC / generator, the VREF pin (1.0 V expected), relay clicks / polarity; replace the derived table and zero offsets in `calib.h`. Apps: `oscope_adc_zero_avg`, `oscope_adc_noise`, `oscope_main_app` ([app page](sw/oscope_main_app.md)).
 2. Simulate the attenuator RC in LTspice (user) and decide the rev B compensation.
-3. **QSPI boot** ([plan](sw/qspi_boot.md)): generic bootloader + segment-table image; start with ONE app (slot 0 = `oscope_main_app` MODE=real + AWG); later btn1/btn0 (D5/D6) select one of four slots. SW side done and built (bootloader 16.7 KB, packer, host test 66/66, `make boot-image`; as of 2026-12-05 23:58 UTC); BD done in the project, needs `make bitstream`/`bdtcl`, then user HW bring-up (`make flash`).
+3. **QSPI boot follow-ups** ([page](sw/qspi_boot.md); boot itself is validated, see table): exercise `make flash-app`, slots 2/3 unused, quad read / MultiBoot later (as of 2026-12-06 00:30 UTC).
 4. DAC AWG follow-ups ([architecture](rtl/dac_awg_arch.md)): DMA/stream source, irq routing, DDS interpolation.
 5. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
 

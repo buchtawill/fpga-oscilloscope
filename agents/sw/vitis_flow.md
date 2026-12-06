@@ -1,7 +1,7 @@
 ---
 title: Vitis flow (oscope_main)
 area: sw
-updated: 2026-12-05 23:58 UTC
+updated: 2026-12-06 00:30 UTC
 sources: [software/oscope_main/Makefile, software/oscope_main/scripts/, software/oscope_main/apps/, tools/img_to_header.py]
 ---
 # Vitis flow (`software/oscope_main`)
@@ -16,7 +16,7 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 | `make run APP=<app>` | `xsdb scripts/run_app.tcl`: program FPGA (bit from platform export) + download ELF; `HW_SERVER=<host>` for remote JTAG |
 | `make run APP=oscope_main_app [MODE=self_test\|real]` | default **`real`** (ADC input; Makefile default since 2026-12-05 22:35 UTC; plain xsdb without a mode write still boots `self_test` = test source). `run_app.tcl <app> mode=<m>` writes the magic word into the ELF's `g_run_mode` (address via the toolchain `nm`) after `dow`, before `con`; the draw-only / stress variants accept and ignore it. `MODE` is per app: `color_bar_image` keeps `auto\|running\|halt` (default auto); the Makefile rejects invalid values; the mode write is validated on HW (as of 2026-12-05) |
 | `make run APP=color_bar_image [IMAGE=<path>] [SIZE=720x720] [MODE=auto\|running\|halt]` | run `color_bars`, then scan an image into the live framebuffer over JTAG, line by line (see *JTAG image loader*); log in `logs/run_color_bar_image.log` |
-| `make boot-image` / `make flash` / `make flash-app APP= SLOT= [MODE=]` | QSPI boot image (updatemem + pack_app.py + MCS) and flash programming, see [QSPI boot](qspi_boot.md) (as of 2026-12-05 23:58 UTC: boot-image works offline, flash untested) |
+| `make boot-image` / `make flash` / `make flash-app APP= SLOT= [MODE=]` | QSPI boot image (updatemem + pack_app.py + MCS) and flash programming, see [QSPI boot](qspi_boot.md) (`make flash` HW-validated by the user 2026-12-06: bitstream + bootloader @0x0, slot 0 `oscope_main_app` MODE=real @0x400000, slot 1 `color_bars` @0x500000; power-on boots slot 0, BTN0 held = slot 1, JP1 = Master SPI; `flash-app` not yet exercised) |
 | `make hw` | `make -C fpga/oscope_main bitstream` (explicit only) |
 
 - **Handoff:** the only HW->SW dependency is the file `fpga/oscope_main/oscope_main_proj/oscope_main_proj.xsa`
@@ -45,6 +45,7 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 | `dac_awg_demo` | DDR (-O2) | DAC demo on AOUT: sine / square / triangle, 20 s each: 10 s log sweep 1 kHz-100 kHz full scale, 5 s amplitude 0-100 % at 1 kHz, 5 s at 100 kHz; loops; UART progress every second. Needs `dac_awg_regs.h` (`make -C fpga/shared_ip/dac_awg regs`). **HW-validated by the user 2026-12-05** (time not recorded); `OFFSET_0V` 2063 | `DAC0` booted, `DAC1`/`DAC2`/`DAC3` sine/square/triangle, `FA11` core not found |
 | `oscope_adc_zero_avg` | variant of `oscope_main_app` (`variants.txt`) | zero-level calibration: HW average 1024, 48.83 kS/s, range 2 (/5 x1), zero cal applied, noise floor in dBFS; HW-run 2026-12-05 | as `oscope_main_app` |
 | `oscope_adc_noise` | variant of `oscope_main_app` | raw 50 MS/s noise floor, range 4 (/1 x1), BNC shorted; HW-run 2026-12-05 (-57.6 dBFS) | as `oscope_main_app` |
+| `qspi_boot` | LMB only (all sections in `lmb_bram_0`, ~16.7 KB, `-Os`) | first-stage bootloader, not run via `make run`: baked into the bitstream LMB by `make boot-image` / `make flash`; HW-validated 2026-12-06 (user); see [QSPI boot](qspi_boot.md); built with `APP_BUILD_OPTIONS` `all_in_lmb` (every `> mig_0` -> `lmb_bram_0`), `heap_size` 0, stack 0x800; register-level axi_quad_spi / axi_gpio | `B00s` loading slot s, `Es0e` halt |
 
 ## JTAG image loader (`make run APP=color_bar_image`, as of 2026-11-30 04:27 UTC)
 Plain `color_bars` + an image written into its live framebuffer from the host. The VDMA re-reads
@@ -88,8 +89,6 @@ Clear of the program (ELF 0x8000_0000.., ~22 KB incl. 1 KB stack + 2 KB heap, as
 The earlier photo-in-ELF overlay (generated `tc_image.h`, 1.5 MB ELF) was removed 2026-11-30 04:27 UTC; the
 asset moved to `software/oscope_main/assets/`.
 
-| `qspi_boot` | LMB only (all sections in `lmb_bram_0`, ~16.7 KB, `-Os`) | first-stage bootloader, see [QSPI boot](qspi_boot.md); built with `APP_BUILD_OPTIONS` `all_in_lmb` (every `> mig_0` -> `lmb_bram_0`), `heap_size` 0, stack 0x800; register-level axi_quad_spi / axi_gpio | `B00s` loading slot s, `Es0e` halt |
-
 ## Build variants (as of 2026-12-05 23:30 UTC)
 `software/oscope_main/apps/variants.txt` (`<variant> <source_app> <DEFINE[=v]>...`) is the single
 list of variants, read by the Makefile (app list + source deps) and `scripts/vitis_common.py`
@@ -105,7 +104,7 @@ list of variants, read by the Makefile (app list + source deps) and `scripts/vit
 - `oscope_main_app_draw_slow` = `APP_DRAW_ONLY=1 APP_DRAW_ONLY_RATE_HZ=2U`: draw-only at 2
   records/s (drawing ~32 ms, ~470 ms idle). Values pass through `USER_COMPILE_DEFINITIONS` as
   `-DNAME=value` (checked on the compile line). Built 2026-12-05 17:52 UTC, HW-run 2026-12-05 (lost lock once per record).
-- `oscope_adc_zero_avg` = `APP_ADC_ZERO=1 APP_ZERO_AVG=1 APP_AFE_RANGE=4` (hardware-averaged zero level) and `oscope_adc_noise` =
+- `oscope_adc_zero_avg` = `APP_ADC_ZERO=1 APP_ZERO_AVG=1 APP_AFE_RANGE=2` (hardware-averaged (range 4 -> 2 fixed 2026-12-06 00:30 UTC per `variants.txt`) zero level) and `oscope_adc_noise` =
   `APP_ADC_ZERO=1 APP_ZERO_NOISE=1 APP_AFE_RANGE=4` (raw 50 MS/s noise floor): calibration variants, see [oscope_main_app](oscope_main_app.md).
   `make run APP=oscope_adc_zero_avg|oscope_adc_noise` (no `MODE`: the Makefile only passes it for `oscope_main_app%`; the
   variants force real mode, a given `MODE` is warned about and ignored). Built 2026-12-05 22:54 UTC, HW-run 2026-12-05 (range: zero_avg 2, noise 4).

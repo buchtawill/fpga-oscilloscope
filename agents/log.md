@@ -448,3 +448,13 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Why: power-on boot from the S25FL128L without JTAG ([plan](sw/qspi_boot.md)).
 - Did: XDC config + pins; boot_image.{h,c}, scripts/pack_app.py, apps/qspi_boot (+ test, 66/66); vitis_common `all_in_lmb`/`heap_size`; Makefile boot-image/flash/flash-app + scripts/flash.tcl.
 - Findings: qspi_boot 16,698 B all in LMB; updatemem works, mmi Big/Little identical output; write_cfgmem SPIx4 needs the new bitstream. Editing vitis_common.py recreated the platform: all apps rebuilt. Nothing run on HW.
+
+## [2026-12-06] validate | QSPI boot on HW (user)
+- Result (user): `make flash` + JP1 Master SPI: power-on boots oscope_main_app from slot 0; BTN0 held during boot boots color_bars from slot 1. Both validated.
+- Open: `make flash-app` not yet run; slots 2/3 free.
+
+## [2026-12-06 00:30 UTC] lint | wiki staleness audit after QSPI boot validation
+- Request: audit agents/ against the repo (git log, Makefile, XDC, system_bd.tcl, app code) and fix stale claims.
+- Why: QSPI boot, the BD change (axi_qspi_flash, axi_gpio_btn) and the main-app zero cal / panel fixes landed; pages still said "plan / HW pending", "BD pending", "zero offsets not applied".
+- Did: qspi_boot (status, BD done, flash use 1.62 MiB bitstream + 56.6/18.4 KB slots, drawio pointer, risks), microblaze_system (M08/M09 peripherals, NUM_MI 10, export date), fpga_pinout (QSPI + BTN pins), vitis_flow (qspi_boot row moved into the app table, flash validated, zero_avg range 2), oscope_main_app (zero cal section, volts panel), status, index, overview.
+- Findings: no timing/utilisation numbers recorded for the 2026-12-06 bitstream; `make flash-app` still unexercised; self-test/real validations are still dated by commit only.

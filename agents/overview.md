@@ -1,7 +1,7 @@
 ---
 title: System overview
 area: overview
-updated: 2026-12-05 23:30 UTC
+updated: 2026-12-06 00:30 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, board/eagle/reva_artix.sch, software/oscope_main/]
 ---
 # System overview
@@ -18,7 +18,7 @@ Current state and next steps: [Status](status.md).
 - **Front end:** relay attenuation + op-amp + single-to-diff driver, see [Analog front end](pcb/analog_front_end.md)
 - **Outputs:** VGA via ADV7125 DAC (1080p60), 4-digit 7-segment, UART + JTAG via FT2232H
   (both parts confirmed in the schematic), AOUT BNC from the LTC2630 DAC driven by `dac_awg` ([DAC output](pcb/dac_ltc2630.md))
-- **Also on the board (unused so far):** STM32F103 (U7) with rotary-encoder headers ROT1-3, an STM32 <-> FPGA SPI + 2 GPIO link and a J2 USB-A port that cannot work (device-only MCU, [errata](pcb/errata.md)); config flash U4 = S25FL128L ([QSPI boot plan](sw/qspi_boot.md))
+- **Also on the board (unused so far):** STM32F103 (U7) with rotary-encoder headers ROT1-3, an STM32 <-> FPGA SPI + 2 GPIO link and a J2 USB-A port that cannot work (device-only MCU, [errata](pcb/errata.md)); config flash U4 = S25FL128L, now used for power-on boot ([QSPI boot](sw/qspi_boot.md), HW-validated 2026-12-06)
 - **Power:** ADP5052 multi-rail PMIC + LDOs, see [Power](pcb/power.md)
 
 Signal flow: BNC → [front end](pcb/analog_front_end.md) → AD9215 → `ad9215_capture` → AXI DMA
