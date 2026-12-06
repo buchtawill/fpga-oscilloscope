@@ -1,7 +1,7 @@
 ---
 title: System overview
 area: overview
-updated: 2026-12-06 00:30 UTC
+updated: 2026-12-06 17:53 UTC
 sources: [fpga/oscope_main/src/bd/system_bd.tcl, board/eagle/reva_artix.sch, software/oscope_main/]
 ---
 # System overview
@@ -30,8 +30,8 @@ Signal flow: BNC → [front end](pcb/analog_front_end.md) → AD9215 → `ad9215
 | `board/` | Eagle sources, fab outputs, analog sims, pinout |
 | `fpga/oscope_main/` | active Vivado design (scripted; `make proj/bitstream`), see [Build flow](rtl/build_flow.md) |
 | `fpga/shared_ip/` | hand-written IP + testbenches, see [Custom IP](rtl/custom_ip.md) |
-| `fpga/archive/` | 2023 bring-up projects + packaged ip_repo, reference only ([legacy IP](rtl/legacy_ip.md)) |
 | `software/oscope_main/` | scripted Vitis workspace + apps, see [Vitis flow](sw/vitis_flow.md) |
-| `software/oscope_*` | legacy apps for the archived designs |
 | `tools/` | `xilinx_env.sh` (tool paths), `vivado_limited.sh` (memory cap), `png_to_rom.py` |
-| `docs/` | lessons learned, photos, power plan |
+| `docs/` | diagrams (`docs/diagrams/`, generated draw.io), datasheets, photos, lessons learned, power plan |
+
+`fpga/archive/` and the legacy `software/oscope_*` apps were removed in git 3772d10 ("Remove unused projects"); see [legacy IP](rtl/legacy_ip.md).
