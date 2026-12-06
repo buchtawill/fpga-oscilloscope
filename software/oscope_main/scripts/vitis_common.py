@@ -41,6 +41,9 @@ REPO_ROOT = os.path.abspath(os.path.join(ROOT_DIR, "../.."))
 #                NOTE: the Makefile does not track them; rebuild the app after regenerating.
 #   opt_level:   USER_COMPILE_OPTIMIZATION_LEVEL in UserConfig.cmake (template default -O0)
 #   stack_size:  default _STACK_SIZE in the component's lscript.ld (template default 0x400)
+#   heap_size:   default _HEAP_SIZE in the component's lscript.ld (template default 0x800)
+#   all_in_lmb:  every `> mig_0` output section goes to lmb_bram_0 (the 64 KB LMB at 0x0): the app has
+#                no DDR sections at all (bootloader: runs from the BRAM init, DDR may not be ready)
 APP_BUILD_OPTIONS = {
     "oscope_main_app": {
         "extra_files": [
@@ -55,6 +58,12 @@ APP_BUILD_OPTIONS = {
         # 2026-12-05): .lmb_bss section always present, stack in the 64 KB LMB BRAM.
         "lmb_bss": True,
         "stack_in_lmb": True,
+    },
+    "qspi_boot": {                # first-stage bootloader: register-level drivers, all in the LMB
+        "opt_level": "-Os",
+        "stack_size": 0x800,
+        "heap_size": 0,
+        "all_in_lmb": True,
     },
     "awg_zero_output": {          # same register header / -O2 as dac_awg_demo
         "extra_files": [
@@ -221,6 +230,21 @@ def apply_build_options(tag, app, dst):
                     r"^(_STACK_SIZE\s*=\s*DEFINED\(_STACK_SIZE\)\s*\?\s*_STACK_SIZE\s*:\s*)0x[0-9A-Fa-f]+;",
                     rf"\g<1>{opts['stack_size']:#x};", "stack_size")
         log(tag, "apply_build_options", f"{app}: stack {opts['stack_size']:#x}")
+    if "heap_size" in opts:
+        _patch_file(tag, os.path.join(dst, "lscript.ld"),
+                    r"^(_HEAP_SIZE\s*=\s*DEFINED\(_HEAP_SIZE\)\s*\?\s*_HEAP_SIZE\s*:\s*)0x[0-9A-Fa-f]+;",
+                    rf"\g<1>{opts['heap_size']:#x};", "heap_size")
+        log(tag, "apply_build_options", f"{app}: heap {opts['heap_size']:#x}")
+    if opts.get("all_in_lmb"):
+        path = os.path.join(dst, "lscript.ld")
+        with open(path) as f:
+            text = f.read()
+        text, n = re.subn(r"> mig_0\b", "> lmb_bram_0", text)
+        if n == 0:
+            die(tag, "apply_build_options", f"all_in_lmb: no '> mig_0' in {path}")
+        with open(path, "w") as f:
+            f.write(text)
+        log(tag, "apply_build_options", f"{app}: {n} output sections moved to lmb_bram_0")
     if opts.get("lmb_bss") or "APP_HOT_IN_LMB=1" in opts.get("defines", []):
         _patch_file(tag, os.path.join(dst, "lscript.ld"), r"^(\.bss \(NOLOAD\) : \{)",
                     LMB_BSS_SECTION.replace("\\", "\\\\") + r"\g<1>", "lmb_bss section")

@@ -1,7 +1,7 @@
 ---
 title: Vitis flow (oscope_main)
 area: sw
-updated: 2026-12-05 23:30 UTC
+updated: 2026-12-05 23:58 UTC
 sources: [software/oscope_main/Makefile, software/oscope_main/scripts/, software/oscope_main/apps/, tools/img_to_header.py]
 ---
 # Vitis flow (`software/oscope_main`)
@@ -16,6 +16,7 @@ modeled on `motion_capture/vitis/kv260_ov9281/scripts`. `workspace/` and `logs/`
 | `make run APP=<app>` | `xsdb scripts/run_app.tcl`: program FPGA (bit from platform export) + download ELF; `HW_SERVER=<host>` for remote JTAG |
 | `make run APP=oscope_main_app [MODE=self_test\|real]` | default **`real`** (ADC input; Makefile default since 2026-12-05 22:35 UTC; plain xsdb without a mode write still boots `self_test` = test source). `run_app.tcl <app> mode=<m>` writes the magic word into the ELF's `g_run_mode` (address via the toolchain `nm`) after `dow`, before `con`; the draw-only / stress variants accept and ignore it. `MODE` is per app: `color_bar_image` keeps `auto\|running\|halt` (default auto); the Makefile rejects invalid values; the mode write is validated on HW (as of 2026-12-05) |
 | `make run APP=color_bar_image [IMAGE=<path>] [SIZE=720x720] [MODE=auto\|running\|halt]` | run `color_bars`, then scan an image into the live framebuffer over JTAG, line by line (see *JTAG image loader*); log in `logs/run_color_bar_image.log` |
+| `make boot-image` / `make flash` / `make flash-app APP= SLOT= [MODE=]` | QSPI boot image (updatemem + pack_app.py + MCS) and flash programming, see [QSPI boot](qspi_boot.md) (as of 2026-12-05 23:58 UTC: boot-image works offline, flash untested) |
 | `make hw` | `make -C fpga/oscope_main bitstream` (explicit only) |
 
 - **Handoff:** the only HW->SW dependency is the file `fpga/oscope_main/oscope_main_proj/oscope_main_proj.xsa`
@@ -86,6 +87,8 @@ Clear of the program (ELF 0x8000_0000.., ~22 KB incl. 1 KB stack + 2 KB heap, as
 `static const uint8_t <n>_bgr24[]`), `.bgr24`/`.raw` = raw BGR24 bytes, `.jpg/.png` = resize only.
 The earlier photo-in-ELF overlay (generated `tc_image.h`, 1.5 MB ELF) was removed 2026-11-30 04:27 UTC; the
 asset moved to `software/oscope_main/assets/`.
+
+| `qspi_boot` | LMB only (all sections in `lmb_bram_0`, ~16.7 KB, `-Os`) | first-stage bootloader, see [QSPI boot](qspi_boot.md); built with `APP_BUILD_OPTIONS` `all_in_lmb` (every `> mig_0` -> `lmb_bram_0`), `heap_size` 0, stack 0x800; register-level axi_quad_spi / axi_gpio | `B00s` loading slot s, `Es0e` halt |
 
 ## Build variants (as of 2026-12-05 23:30 UTC)
 `software/oscope_main/apps/variants.txt` (`<variant> <source_app> <DEFINE[=v]>...`) is the single

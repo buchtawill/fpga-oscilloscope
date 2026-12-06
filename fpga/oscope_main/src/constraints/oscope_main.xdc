@@ -85,3 +85,28 @@ set_property PACKAGE_PIN F4 [get_ports dac_sdi]
 set_property IOSTANDARD LVCMOS33 [get_ports {dac_cs_n dac_sck dac_sdi}]
 # the three are flops in spi_master: pack them into the IOB (equal clock-to-out)
 set_property IOB TRUE [get_ports {dac_cs_n dac_sck dac_sdi}]
+
+## ---- QSPI boot (agents/sw/qspi_boot.md): config flash U4 (S25FL128L) + boot-slot buttons ----
+# NOTE: the port constraints below need the BD change (axi_qspi_flash external SPI_0 named qspi_flash,
+# axi_gpio_btn external btn): in a design without those ports get_ports matches nothing (warning / error).
+# qspi_flash_ss_io is a 1-bit VECTOR port in the wrapper. The bitstream properties are valid immediately.
+# Bitstream configuration for booting from the SPI flash: x4 read, 33 MHz, compressed (~2.2 MB -> less).
+# Config bank 14 is powered from 3.3 V (checked: no other CONFIG_VOLTAGE / CFGBVS lines in this file).
+set_property CONFIG_VOLTAGE 3.3 [current_design]
+set_property CFGBVS VCCO [current_design]
+set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
+set_property BITSTREAM.CONFIG.CONFIGRATE 33 [current_design]
+set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+# Flash data pins (bank 14, dedicated-use after config; user access via axi_quad_spi + STARTUPE2).
+# D00 J13, D01 J14, D02 K15, D03 K16, FCS_B L12 (CCLK E8 is dedicated: STARTUPE2.USRCCLKO).
+set_property PACKAGE_PIN J13 [get_ports qspi_flash_io0_io]
+set_property PACKAGE_PIN J14 [get_ports qspi_flash_io1_io]
+set_property PACKAGE_PIN K15 [get_ports qspi_flash_io2_io]
+set_property PACKAGE_PIN K16 [get_ports qspi_flash_io3_io]
+set_property PACKAGE_PIN L12 [get_ports {qspi_flash_ss_io[0]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {qspi_flash_io0_io qspi_flash_io1_io qspi_flash_io2_io qspi_flash_io3_io qspi_flash_ss_io[*]}]
+set_property PULLUP true [get_ports {qspi_flash_io2_io qspi_flash_io3_io qspi_flash_ss_io[*]}]
+## Boot-slot buttons BTN0 D5, BTN1 D6 (bank 35, active high, 4k7 pull-down on the board)
+set_property PACKAGE_PIN D5 [get_ports {btn_tri_i[0]}]
+set_property PACKAGE_PIN D6 [get_ports {btn_tri_i[1]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {btn_tri_i[*]}]

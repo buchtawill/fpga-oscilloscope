@@ -1,7 +1,7 @@
 ---
 title: Project status
 area: overview
-updated: 2026-12-05 23:30 UTC
+updated: 2026-12-05 23:58 UTC
 sources: [agents/log.md, fpga/oscope_main/, software/oscope_main/, fpga/shared_ip/ad9215_capture/]
 ---
 # Project status (keep current: update whenever something is verified, breaks, or is decided)
@@ -49,7 +49,7 @@ FT2232H (`/dev/ttyUSB0` JTAG, `/dev/ttyUSB1` UART 115200). Flows: [Build flow](r
 ## Next steps
 1. **Calibrate the AFE** (user, HW): measure zero offsets for the remaining ranges (0, 1, 3, 5), per-range gain with a known DC / generator, the VREF pin (1.0 V expected), relay clicks / polarity; replace the derived table and zero offsets in `calib.h`. Apps: `oscope_adc_zero_avg`, `oscope_adc_noise`, `oscope_main_app` ([app page](sw/oscope_main_app.md)).
 2. Simulate the attenuator RC in LTspice (user) and decide the rev B compensation.
-3. **QSPI boot** ([plan](sw/qspi_boot.md)): generic bootloader + segment-table image; start with ONE app (slot 0 = `oscope_main_app` MODE=real + AWG); later btn1/btn0 (D5/D6) select one of four slots. **Not started: user asked to wait** (as of 2026-12-05 23:10 UTC).
+3. **QSPI boot** ([plan](sw/qspi_boot.md)): generic bootloader + segment-table image; start with ONE app (slot 0 = `oscope_main_app` MODE=real + AWG); later btn1/btn0 (D5/D6) select one of four slots. SW side done and built (bootloader 16.7 KB, packer, host test 66/66, `make boot-image`; as of 2026-12-05 23:58 UTC); BD done in the project, needs `make bitstream`/`bdtcl`, then user HW bring-up (`make flash`).
 4. DAC AWG follow-ups ([architecture](rtl/dac_awg_arch.md)): DMA/stream source, irq routing, DDS interpolation.
 5. Decide: retire legacy test patterns 4-6? delete `fpga/archive` (+ legacy `software/oscope_*`)?
 

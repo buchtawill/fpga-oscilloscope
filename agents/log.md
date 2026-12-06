@@ -437,3 +437,14 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Request: apply the range zero cal in the main app; min/max in volts; panel showed MEASUREMENTS / ACQUISITION twice.
 - Did: calib.h `CAL_ZERO_CODES` (real mode, APP_ZERO_APPLY_CAL) subtracted from the trace, measured volts and trigger text; HW trigger level = APP_TRIG_LEVEL_CODES + round(offset). Panel Min/Max and HW trl in volts.
 - Findings: blank panel rows were skipped (`r++`), so the DAC row appearing after the first draw shifted the layout and left stale headers / a second Uptime. Blank and trailing rows are now cleared; host_sim checks shifted panel == fresh draw (fails on the old code). Not yet run on HW.
+
+## [2026-12-06 00:40 UTC] edit | BD: axi_qspi_flash + axi_gpio_btn (user asked)
+- Did: Vivado batch Tcl on oscope_main_proj (not system_bd.tcl): axi_periph NUM_MI 8 -> 10; M08 axi_qspi_flash (axi_quad_spi 3.2: quad, Spansion, FIFO 256, 1 SS, SCK ratio 4, internal STARTUPE2, AXI4-Lite) @ 0x44A3_0000; M09 axi_gpio_btn @ 0x4001_0000 (ch1 2-bit input -> port btn_tri_i[1:0], ch2 1-bit <- mig init_calib_complete). Clock ui_clk (also ext_spi_clk), peripheral_aresetn. Validated, wrapper regenerated, 0 errors.
+- Ports: qspi_flash_io0_io..io3_io, qspi_flash_ss_io[0:0] (vector), btn_tri_i[1:0].
+- Next: make bitstream, then make bdtcl to update src/bd/system_bd.tcl.
+
+## [2026-12-05 23:58 UTC] build | QSPI boot software side (steps 2-5)
+- Request: implement XDC, image format/packer/host test, qspi_boot bootloader, make boot-image/flash targets.
+- Why: power-on boot from the S25FL128L without JTAG ([plan](sw/qspi_boot.md)).
+- Did: XDC config + pins; boot_image.{h,c}, scripts/pack_app.py, apps/qspi_boot (+ test, 66/66); vitis_common `all_in_lmb`/`heap_size`; Makefile boot-image/flash/flash-app + scripts/flash.tcl.
+- Findings: qspi_boot 16,698 B all in LMB; updatemem works, mmi Big/Little identical output; write_cfgmem SPIx4 needs the new bitstream. Editing vitis_common.py recreated the platform: all apps rebuilt. Nothing run on HW.

@@ -1,71 +1,110 @@
 ---
-title: QSPI boot plan (bitstream + app from flash, no JTAG)
+title: QSPI boot (bitstream + bootloader + app slots in flash, no JTAG)
 area: sw
-updated: 2026-12-05 23:10 UTC
-sources: [board/eagle/reva_artix.sch, fpga/oscope_main/src/bd/system_bd.tcl, software/oscope_main/scripts/run_app.tcl]
+updated: 2026-12-05 23:58 UTC
+sources: [board/eagle/reva_artix.sch, board/pinout/xc7a50tftg256pkg.txt, fpga/oscope_main/src/bd/system_bd.tcl, software/oscope_main/workspace/oscope_main_platform/hw/sdt/oscope_main_proj.mmi]
 ---
-# QSPI boot: plan (not built, as of 2026-12-05 22:20 UTC)
+# QSPI boot: architecture + implementation plan (branch `bootloader`, started 2026-12-06 00:20 UTC)
 
-Goal: power-on boots the bitstream and `oscope_main_app` from flash; JTAG only for (re)programming.
+Goal: power-on configures the FPGA from flash, the bootloader in the LMB BRAM init loads an app from a
+flash slot into DDR and jumps to it. JTAG only for (re)programming. `make run` (JTAG) is unchanged.
 
-## Hardware (from `board/eagle/reva_artix.sch`, checked 2026-12-05 22:20 UTC)
+**Default: slot 0 = `oscope_main_app` (MODE=real, with the AWG sweep). BTN0 held at boot: slot 1 = `color_bars`.**
+
+## Hardware facts (checked 2026-12-06 00:10 UTC)
 | Item | Value |
 |---|---|
-| Config flash **U4** | **S25FL128L (Spansion/Infineon), 128 Mbit = 16 MB: confirmed by the user on the fitted part (2026-12-05 22:20 UTC).** The schematic symbol says AT25SF128A (Adesto) with value S25FL128L: the fitted part is the S25FL128L. Vivado cfgmem part: `s25fl128l-spi-x1_x2_x4`. |
-| U4 wiring | dedicated config pins, bank 14: CCLK (`FLASHSCK`), FCS_B (`!FLASHCS`), D00-D03 (`IO0..IO3`, x4) via series R124-R128 |
-| Mode pins | M0 pull-up (R113), M1 pull-down (R115), **M2 on jumper JP1**: M[2:0] = 001 = Master SPI when JP1 sets M2 = 0 |
-| U2 | second 16 MB SPI flash on general I/O (`EXT_*`, header JP10, x1): not used by this plan |
+| Config flash U4 | **S25FL128L**, 16 MB (user confirmed the fitted part 2026-12-05). Vivado cfgmem part `s25fl128l-spi-x1_x2_x4`. JEDEC ID 01 60 18 |
+| Flash pins (bank 14) | CCLK E8 (dedicated: user access only through STARTUPE2.USRCCLKO), D00 **J13**, D01 **J14**, D02 **K15**, D03 **K16**, FCS_B **L12** |
+| Mode pins | M[2:0] = 001 (Master SPI) when JP1 puts M2 = 0 |
+| BTN0 | **D5** (IO_L6N_T0_VREF_35), BTN1 **D6** (IO_L6P_T0_35). Both **active high**: switch to +3V3, 4k7 pull-down (R323 / R322). Bank 35 is LVCMOS33 |
+| CPU reset vector | C_BASE_VECTORS = 0x0 (LMB): the CPU starts the LMB BRAM init content after configuration |
+| LMB | 64 KB @ 0x0 (I + D), BRAM init patchable by `updatemem` with the XSA's `.mmi` (InstPath `design_1_i/microblaze_0`) |
+| DDR ready | MIG `init_calib_complete` is **not connected**: the CPU can run before calibration finishes (AXI accesses stall until then). The plan wires it to a GPIO input |
+| Caches | I 4 KB, D 8 KB write-through: before the jump only an I-cache invalidate + `fence.i` is needed |
 
-## Boot flow
+## Architecture
 ```
-power-on -> FPGA configures from U4 @ 0x0 (Master SPI x4)
-         -> MicroBlaze V runs the bootloader baked into the 64 KB LMB BRAM init (updatemem)
-         -> bootloader reads the app image from U4 @ 0x0040_0000 (axi_quad_spi via STARTUPE2)
-         -> copies it to DDR @ 0x8000_0000, checks CRC32, jumps to the entry
+power-on -> FPGA configures from U4 @ 0x0 (SPI x4, compressed bitstream)
+         -> MicroBlaze V @ 0x0: qspi_boot (LMB only, baked in with updatemem)
+              buttons {BTN1,BTN0} -> slot; wait DDR calib; read JEDEC ID
+              read slot header -> validate -> copy segments to DDR (CRC32) -> fence.i -> jump(entry)
+              bad / empty slot -> fall back to slot 0; slot 0 bad -> halt with error on UART + 7-seg
 ```
+| Flash range | Content |
+|---|---|
+| 0x000000 - 0x3FFFFF | bitstream incl. bootloader (xc7a50t uncompressed ~2.19 MB) |
+| 0x400000 - 0x4FFFFF | slot 0: `oscope_main_app` MODE=real (~58 KB today) |
+| 0x500000 - 0x5FFFFF | slot 1: `color_bars` (~19 KB) |
+| 0x600000, 0x700000 | slots 2, 3: free ({BTN1,BTN0} = 10, 11) |
+Slot n = 0x400000 + n * 0x100000. Button value {BTN1,BTN0} = slot number (00 -> 0, 01 -> 1, ...).
 
-## Pieces
-1. **BD** (user, GUI): `axi_quad_spi` quad mode, **Enable STARTUP primitive** (CCLK/FCS_B/D0-3 after config),
-   on `axi_periph`. XDC: `BITSTREAM.CONFIG.SPI_BUSWIDTH 4`, `CONFIGRATE` ~33, `CONFIG_VOLTAGE 3.3`,
-   `CFGBVS VCCO`, `BITSTREAM.GENERAL.COMPRESS TRUE`.
-2. **Bootloader app** (~2-4 KB, LMB only): UART + SPI init, read 32 B header (magic, load addr, size, entry,
-   CRC32), image -> DDR, jump. Safe: the app's LMB use is NOLOAD (`.lmb_bss`, stack), so the copy never
-   overwrites the running bootloader. Baked into the bitstream's LMB init with `updatemem`.
-3. **Image packer**: `objcopy -O binary` of the app ELF + header; patch `g_run_mode` at pack time (no JTAG
-   mode write when booting from flash). `write_cfgmem -format mcs -interface SPIx4 -size 16`: bitstream @ 0x0
-   (~2.2 MB uncompressed), app @ 0x0040_0000.
-4. **Make**: `make flash APP=oscope_main_app [MODE=real]` (MCS + program U4 once over JTAG);
-   `make flash-app` (app sector only, faster).
-5. Later: MultiBoot golden fallback image in a separate flash region.
-
-## Generic bootloader + self-describing app image (decided 2026-12-05 23:10 UTC)
-Bitstream + bootloader are programmed once; any app is (re)flashed into a slot on its own. The bootloader
-knows no app layout: the pack script turns the ELF's PT_LOAD program headers into a segment table.
+### App image format v1 (`boot_image.h`, little-endian, shared by the packer, the bootloader and the host test)
 ```
-header:  magic, version, entry, n_segments, CRC32, name/version string, run_mode word
-segment: dest_addr, file_size, mem_size, flags, data_offset, CRC32
+header (64 B): 0 magic 0x4942534F ("OSBI")  4 version 1  8 header_size 64  12 n_segments
+               16 entry  20 total_size (header + table + data)  24 data_crc32 (bytes 64 .. total_size)
+               28 hdr_crc32 (header with this field = 0)  32 name[32] (e.g. "oscope_main_app real", NUL)
+segment (16 B, n_segments of them right after the header):
+               0 dest  4 file_size  8 mem_size  12 data_offset (from image start)
 ```
-Bootloader: copy file_size bytes to dest_addr, zero to mem_size, check CRCs, `fence.i`, jump to entry.
-It reserves its own LMB region (e.g. top 4 KB) and refuses segments overlapping it or outside DDR/LMB
-(today's apps only use the LMB as NOLOAD .lmb_bss + stack, so nothing loads there).
-Flash map: bitstream @ 0x0, app slots from 0x0040_0000 (slot size TBD, e.g. 1 MB each).
-`make flash-app APP=<app> [SLOT=n] [MODE=...]` rewrites one slot.
+Packer (`scripts/pack_app.py ELF --name ... [--set SYMBOL=VALUE] -o slot.bin`): one segment per
+PT_LOAD with p_filesz > 0 (the LMB NOLOAD segment of oscope_main_app has filesz 0 and is dropped);
+`--set g_run_mode=0x4D4F4401` patches .data (MODE=real) since no JTAG writes it at flash boot.
+Bootloader rules: dest + mem_size inside DDR 0x8000_0000 - 0x8FFF_FFFF (no LMB segments: they would
+overwrite the running bootloader), entry inside a segment, CRCs good, total_size <= 1 MB. It copies
+file_size bytes and zero-fills to mem_size (crt0 clears .bss again; harmless).
 
-## Boot-time app selection: BTN1/BTN0 (TODO, as of 2026-12-05 23:10 UTC)
-Board buttons **btn0 / btn1 on FPGA pins D5 / D6** (per the user, 2026-12-05; check which is which in the
-XDC/schematic when implementing). Held during boot, the 2-bit value {btn1, btn0} selects one of four slots:
-| Buttons | Slot | App |
-|---|---|---|
-| 00 (none held) | 0 | **`oscope_main_app`, MODE=real, with the AWG (DAC sweep)**: the default |
-| 01 | 1 | TBD |
-| 10 | 2 | TBD |
-| 11 | 3 | TBD |
-- **First implementation: single app only** (slot 0, `oscope_main_app` real + AWG), buttons not read.
-- TODO: read the buttons in the bootloader (needs the two pins as GPIO inputs in the BD/XDC; check
-  pull-ups/pull-downs and debounce), empty-slot fallback to slot 0, print the chosen slot on the UART.
+### Bootloader `qspi_boot` (software/oscope_main/apps/qspi_boot)
+- Everything in LMB (text, data, bss, 2 KB stack; vitis_common option `all_in_lmb`), target <= 16 KB.
+- Register-level drivers (no XSpi / XGpio): axi_quad_spi standard registers (SRR 0x40, SPICR 0x60,
+  SPISR 0x64, DTR 0x68, DRR 0x6C, SSR 0x70), axi_gpio (DATA 0x0, DATA2 0x8). Base addresses: plan values
+  below, checked against xparameters.h when present.
+- Flash reads: command 0x03 (single read, 24-bit address) in chunks of FIFO depth - 4. Quad read
+  0x6B is a later optimisation (60 KB at x1 / ~22 MHz SCK is well under 100 ms).
+- First access after config: one dummy transfer (STARTUPE2 ignores the first USRCCLKO edges).
+- Buttons: sampled 8 times over ~8 ms, a bit counts as held only if set in every sample.
+- UART log (uartlite, 115200): banner, buttons, slot, JEDEC ID, image name, segments, ms, jump.
+- 7-seg (0x0001_0000): "b" + slot while loading, error code on halt.
 
-Effort estimate: ~2-3 days (BD + bitstream properties 0.5, bootloader 1, packer/make 0.5, HW bring-up 0.5-1).
+## BD changes (USER, in the GUI)
+1. **axi_quad_spi** (name `axi_qspi_flash`): Mode Quad, Slave Device Spansion, FIFO depth 256,
+   1 slave, **Enable STARTUP Primitive**, XIP off, Performance off (AXI4-Lite only), SCK ratio 4
+   (ext_spi_clk = s_axi_aclk = ui_clk 87.5 MHz -> SCK ~21.9 MHz). On `axi_periph` (new M08), address
+   **0x44A3_0000** / 64 KB. Make `SPI_0` external, named **`qspi_flash`** (ports `qspi_flash_io0_io` ..
+   `qspi_flash_io3_io`, `qspi_flash_ss_io`). Interrupt unconnected.
+2. **axi_gpio** (name `axi_gpio_btn`): channel 1 all inputs, width 2, external named **`btn`**
+   (port `btn_tri_i[1:0]`, bit 0 = BTN0); channel 2 enabled, all inputs, width 1, driven by
+   `mig_7series_0/init_calib_complete`. Address **0x4001_0000** / 64 KB.
+3. Validate, regenerate the wrapper, `make -C fpga/oscope_main bdtcl`, `make hw`.
 
-## Open questions
-- Vitis 2024.1 SREC SPI bootloader template for MicroBlaze V: usable, or write our own (simple)?
-- Run mode for flash boot: baked at pack time vs. a jumper/UART key at boot.
+## Implementation steps
+| # | Step | Who | State |
+|---|---|---|---|
+| 1 | Architecture + plan (this page) | Claude | done |
+| 2 | XDC: config properties + pins for `qspi_flash_*` / `btn_tri_i` (`qspi_flash_ss_io[0]` is a 1-bit vector port) | Claude | done 2026-12-05 23:58 UTC (not built: needs the BD ports) |
+| 3 | `boot_image.h/.c` + `scripts/pack_app.py` + host test | Claude | done 2026-12-05 23:58 UTC: `make -C software/oscope_main/apps/qspi_boot/test` 66/66 checks (real ELFs, ASan/UBSan) |
+| 4 | `qspi_boot` app + `all_in_lmb` build option | Claude | done 2026-12-05 23:58 UTC: builds with the current XSA, **16,698 B total** (text 12,354 + data 1,304 + bss 3,040 incl. 2 KB stack; 13.7 KB of file/BRAM init), no DDR sections. Not run on HW |
+| 5 | Make: `boot-image`, `flash`, `flash-app`; `scripts/flash.tcl` | Claude | done 2026-12-05 23:58 UTC: `boot-image` verified offline up to the MCS (see below); programming (`flash*`) untested, needs HW |
+| 6 | BD changes above + `make hw` | user | BD done in the project (2026-12-05 23:5x UTC); `make bitstream` + `bdtcl` pending |
+| 7 | HW bring-up: `make flash`, JP1 to Master SPI, power cycle, UART log; then BTN0 -> color_bars | user | todo |
+
+## Usage (software/oscope_main)
+- `make boot-image`: `workspace/boot/{boot.bit, slot0.bin, slot1.bin, boot.mcs}`. boot.bit = platform bit + `qspi_boot.elf` in the
+  LMB init (`updatemem -meminfo ...mmi -proc design_1_i/microblaze_0`); slot0 = `SLOT0_APP` (default `oscope_main_app`,
+  `SLOT0_MODE=real|self_test`, patches `g_run_mode`), slot1 = `SLOT1_APP` (default `color_bars`); MCS = bit @0x0, slot0 @0x400000,
+  slot1 @0x500000 (`write_cfgmem -interface SPIx4`, needs a bitstream built with `SPI_BUSWIDTH 4`, i.e. after the XDC change + `make hw`:
+  with the current old bitstream write_cfgmem fails with "SPI_BUSWIDTH is 1", as expected; `FLASH_IFACE=SPIx1 make boot-image` tests the flow with
+  it, the MCS then must NOT be flashed). Checked 2026-12-05 23:55 UTC: MCS slot contents match the .bin files.
+- `make flash`: boot-image + `scripts/flash.tcl program` (create_hw_cfgmem `s25fl128l-spi-x1_x2_x4`, erase/program/verify, `boot_hw_device`). `HW_SERVER=<host>`.
+- `make flash-app APP=<app> SLOT=<0..3> [MODE=real|self_test]`: packs and programs only 0x400000 + SLOT*0x100000.
+- `scripts/pack_app.py ELF -o slot.bin [--name N] [--set SYM=VAL]`, `--dump slot.bin`.
+- Host test: `make -C apps/qspi_boot/test`.
+- updatemem + the mmi (`Endianness="Big"`): Big vs Little mmi give an identical bitstream (only 3 header bytes differ), so updatemem takes
+  the ELF's own byte order (checked 2026-12-05 23:52 UTC). Not confirmed on hardware: if the CPU does not start from flash, suspect byte order first.
+- Bootloader details: slot data read in 252-byte chunks (0x03 + 3 address bytes in one 256-entry FIFO transfer); 7-seg `0xB00s` loading, `0xE s 0 e` on halt (e = `bi_err_t`);
+  UART log with ms timing (CSR `time`, 87.5 MHz). Base addresses use `XPAR_AXI_QSPI_FLASH_BASEADDR` / `XPAR_AXI_GPIO_BTN_BASEADDR` when xparameters.h has them.
+- Risks (as of 2026-12-05 23:58 UTC): the platform must be regenerated from the new XSA before the BD addresses are checked; D-cache/I-cache handling follows the
+  BSP macros (untested); STARTUPE2 first-edge dummy transfer is in but unverified; flash.tcl programming path untested.
+
+## Later
+- Quad read (0x6B, QE bit) for speed; MultiBoot golden image; app slots 2/3; UART key to pick a slot.

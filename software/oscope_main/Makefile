@@ -14,6 +14,13 @@
 #                        run color_bars, then scan IMAGE (fit within SIZE, centred) into the live
 #                        framebuffer over JTAG line by line (scripts/color_bar_image.py)
 #                        (MODE here: default auto)
+#   make boot-image      QSPI boot image (agents/sw/qspi_boot.md), offline, no hardware: qspi_boot ELF baked into the
+#                        bitstream BRAM (updatemem) -> workspace/boot/boot.bit; slot0.bin = SLOT0_APP (default
+#                        oscope_main_app, SLOT0_MODE=real|self_test) + slot1.bin = SLOT1_APP (default color_bars)
+#                        packed with scripts/pack_app.py; boot.mcs = bit @0x0, slot0 @0x400000, slot1 @0x500000
+#   make flash           boot-image, then erase + program + verify the S25FL128L (Vivado hw_manager,
+#                        HW_SERVER=<host> for remote JTAG) and reconfigure the FPGA from flash (JP1 = Master SPI)
+#   make flash-app APP=<app> SLOT=<0..3> [MODE=real|self_test]   pack + program only that slot (0x400000 + SLOT*0x100000)
 #   make hw              rebuild the hardware (Vivado bitstream + XSA) first
 #   make clean           delete workspace/
 #
@@ -90,10 +97,55 @@ endif
 hw:
 	$(MAKE) -C $(FPGA_DIR) bitstream
 
+# ---- QSPI boot image + flashing (agents/sw/qspi_boot.md) ----
+BOOT        := $(WS)/boot
+PLAT_HW     := $(WS)/oscope_main_platform/hw/sdt
+SLOT0_APP   ?= oscope_main_app
+SLOT0_MODE  ?= real
+SLOT1_APP   ?= color_bars
+SLOT1_MODE  ?=
+XENV_VIVADO := source $(abspath ../../tools/xilinx_env.sh) vivado
+VIVADO_LIM  := $(abspath ../../tools/vivado_limited.sh)
+vivado_batch = $(VIVADO_LIM) -mode batch -nojournal -log $(LOG_DIR)/$(1).log -source scripts/flash.tcl -tclargs $(2)
+RUN_MODE_WORD_real      := 0x4D4F4401
+RUN_MODE_WORD_self_test := 0x4D4F4400
+# pack_slot,<app>,<mode>,<out>: only oscope_main_app* carry g_run_mode (patched into .data: no JTAG at flash boot)
+pack_slot = python3 scripts/pack_app.py $(call elf,$(1)) -o $(3) --name "$(1)$(if $(2), $(2))" \
+	$(if $(filter oscope_main_app%,$(1)),$(if $(2),--set g_run_mode=$(or $(RUN_MODE_WORD_$(2)),$(error MODE=$(2): use real|self_test))))
+
+$(BOOT):
+	mkdir -p $@
+
+# qspi_boot.elf -> LMB BRAM init of the platform bitstream (the mmi says Endianness="Big": updatemem
+# reads the ELF's own byte order, checked 2026-12-05: Big/Little mmi give identical bitstreams)
+$(BOOT)/boot.bit: $(PLAT_HW)/oscope_main_proj.bit $(PLAT_HW)/oscope_main_proj.mmi $(call elf,qspi_boot) | $(BOOT) $(LOG_DIR)
+	$(XENV_VIVADO) && updatemem -meminfo $(PLAT_HW)/oscope_main_proj.mmi -data $(call elf,qspi_boot) \
+	    -bit $(PLAT_HW)/oscope_main_proj.bit -proc design_1_i/microblaze_0 -out $@ -force 2>&1 | tee $(LOG_DIR)/updatemem.log; exit $${PIPESTATUS[0]}
+$(BOOT)/slot0.bin: $(call elf,$(SLOT0_APP)) scripts/pack_app.py | $(BOOT)
+	$(call pack_slot,$(SLOT0_APP),$(SLOT0_MODE),$@)
+$(BOOT)/slot1.bin: $(call elf,$(SLOT1_APP)) scripts/pack_app.py | $(BOOT)
+	$(call pack_slot,$(SLOT1_APP),$(SLOT1_MODE),$@)
+$(BOOT)/boot.mcs: $(BOOT)/boot.bit $(BOOT)/slot0.bin $(BOOT)/slot1.bin scripts/flash.tcl | $(LOG_DIR)
+	$(call vivado_batch,flash_mcs,mcs $@ 0x0 $(BOOT)/boot.bit 0x400000 $(BOOT)/slot0.bin 0x500000 $(BOOT)/slot1.bin)
+
+boot-image: $(BOOT)/boot.mcs
+	@ls -l $(BOOT)/boot.bit $(BOOT)/slot0.bin $(BOOT)/slot1.bin $(BOOT)/boot.mcs
+
+flash: boot-image
+	$(call vivado_batch,flash_program,program $(BOOT)/boot.mcs)
+
+# One slot only: MCS with just that address range (erase / program / verify cover only it), then reboot.
+flash-app: | $(BOOT) $(LOG_DIR)
+	@test -n "$(APP)" -a -n "$(filter 0 1 2 3,$(SLOT))" || { echo "ERROR [Makefile::flash-app] usage: make flash-app APP=<app> SLOT=<0..3> [MODE=real|self_test]"; exit 1; }
+	@test -f $(call elf,$(APP)) || $(MAKE) $(APP)
+	$(call pack_slot,$(APP),$(or $(MODE),$(if $(filter oscope_main_app%,$(APP)),real)),$(BOOT)/slot_$(SLOT).bin)
+	$(call vivado_batch,flash_mcs,mcs $(BOOT)/slot_$(SLOT).mcs $(shell printf '0x%X' $$((0x400000 + $(or $(SLOT),0) * 0x100000))) $(BOOT)/slot_$(SLOT).bin)
+	$(call vivado_batch,flash_program,program $(BOOT)/slot_$(SLOT).mcs)
+
 $(LOG_DIR):
 	mkdir -p $@
 
 clean:
 	rm -rf $(WS) $(LOG_DIR)
 
-.PHONY: all run hw clean
+.PHONY: all run hw clean boot-image flash flash-app

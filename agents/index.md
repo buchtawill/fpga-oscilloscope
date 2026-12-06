@@ -33,4 +33,4 @@ every page create/rename/delete. Rules: [RULES.md](RULES.md). History: [log.md](
 ## Software (`sw/`)
 - [Vitis flow](sw/vitis_flow.md): scripted oscope_main Vitis workspace, XSA handoff, app list (color_bars, ddr_test, oscope_main_app + calibration variants, dac_awg_demo, awg_zero_output), build variants, LMB build options, JTAG image loader (color_bar_image)
 - [oscope_main_app](sw/oscope_main_app.md): full-datapath scope app (run-time MODE self_test|real; was oscope_self_test; HW-validated), DAC sequencer, the oscope_adc_zero_avg / oscope_adc_noise calibration variants and results; architecture: modules, DDR/LMB map, register settings, trace drawing, diagnostic variants, timing budget
-- [QSPI boot plan](sw/qspi_boot.md): bitstream + app from the S25FL128L config flash (U4), LMB bootloader, MCS packing, make flash (plan, not built)
+- [QSPI boot plan](sw/qspi_boot.md): bitstream + app from the S25FL128L config flash (U4), LMB bootloader, MCS packing, make flash (SW built + host-tested, HW bring-up pending)
