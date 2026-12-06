@@ -12,7 +12,7 @@ MicroBlaze V (RISC-V) soft CPU, 1080p60 VGA output and an LTC2630 DAC waveform g
 ## What works (rev A board)
 
 Verified on hardware (details and dates: [`agents/status.md`](agents/status.md)):
-DDR3 (full 256 MB test), 1080p60 VGA, the capture path with the built-in test source and with
+DDR3 (full 256 MB test), 1080p60 VGA, the capture path with a built-in test source and with
 real ADC data, AWG → AOUT → AIN → DDR → screen loopback, ADC zero / noise calibration, and
 power-on boot from QSPI flash.
 
@@ -164,3 +164,12 @@ runs Vivado unlimited. Only `make`-launched Vivado is covered; a Vivado started 
 - [`agents/index.md`](agents/index.md): the full wiki (PCB, RTL, software pages)
 - [`agents/pcb/errata.md`](agents/pcb/errata.md): rev A issues and rev B changes
 - [`docs/diagrams/`](docs/diagrams/README.md): all block diagrams and how to regenerate them
+
+## License
+
+MIT, see [LICENSE](LICENSE). This covers the code, RTL, board files and docs in this repo, except:
+
+- `docs/*.pdf` datasheets: © Analog Devices, included for reference only.
+- Vivado / Vitis generated or template files (e.g. `fpga/shared_ip/seven_seg/rtl/axi_seven_seg_v1_0*.v`,
+  `fpga/oscope_main/src/bd/system_bd.tcl`, MIG `.prj` files): subject to AMD's terms.
+- Third-party Eagle libraries in `board/eagle/lib/`: their original licenses.
