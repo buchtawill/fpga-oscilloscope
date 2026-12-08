@@ -469,3 +469,12 @@ Format: see [RULES.md](RULES.md#logmd-format). Last entries:
 - Why: user wanted high-level diagrams (details go in captions) with one consistent colour key.
 - Did: d1-d5 rewritten (names only, nested instance boxes, register table in 04a, boot flowchart + high-at-top maps in 05); lib.py gained legend(), FB font bump, sy squish, white page background.
 - Export: PNGs via Windows draw.io CLI: `"/mnt/c/Program Files/draw.io/draw.io.exe" -x -f png -s 2 -b 20 -o <win path> <win path>` (use `wslpath -w`).
+
+## [2026-12-08 02:43 UTC] docs | cache boxes in 02_fpga_block_design
+- Request: show I-cache / D-cache between microblaze_0 and axi_smc_mem.
+- Why: make clear M_AXI_IC / M_AXI_DC are the cache ports (sizes from system_bd.tcl:656,677).
+- Did: d2.py adds icache/dcache boxes; regenerated .drawio (0 warnings) and PNG via Windows draw.io CLI.
+
+## [2026-12-08 02:45 UTC] docs | 03a label overflow fix
+- Why: xpm_cdc_handshake / narrow CDC titles overflowed their boxes in the PNG.
+- Did: d3a.py: C() splits labels on \n, handshake label on two lines, title font 10 for boxes <130 wide, c_rst widened to 118; regenerated drawio + PNG.
